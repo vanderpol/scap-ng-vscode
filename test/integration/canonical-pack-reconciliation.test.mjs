@@ -19,16 +19,16 @@ const experimental = readdirSync(join(sourceRoot, 'schema', 'capability-mappings
 const packCapabilities = Object.keys(pack.manifest.capabilities).sort();
 
 // This is an editor-pack reconciliation gate, not scanner qualification.
-test('d1ab 0.4.1 pack reconciles active and experimental capability inventories', () => {
+test('current 2d983 0.4.1 pack reconciles active and experimental capability inventories', () => {
   assert.equal(profile.schemaVersion, '0.4.1');
-  assert.equal(profile.sourceCommit, 'd1ab0283e09369c2c734d3b8f93b65007441cf07');
+  assert.equal(profile.sourceCommit, '2d983fcbd7b2367d567ca8ccc689a378d08905e4');
   assert.equal(execFileSync('git', ['-C', sourceRoot, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), profile.sourceCommit);
   assert.deepEqual(packCapabilities, active);
   assert.equal(packCapabilities.length, 101);
   assert.equal(active.length + experimental.length, 105);
   assert.deepEqual(experimental, ['esx.host_account', 'esx.host_advancedsetting', 'esx.host_service', 'esx.host_vib']);
   assert.equal(experimental.some(id => packCapabilities.includes(id)), false);
-  assert.equal(pack.manifest.resources.length, 238);
+  assert.equal(pack.manifest.resources.length, 239);
   assert.equal(pack.manifest.schema_version, '0.4.1');
   assert.equal(pack.manifest.source_commit, profile.sourceCommit);
   for (const resource of pack.manifest.resources) {

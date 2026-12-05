@@ -33,4 +33,4 @@ const result = {
     : 'failed'
 };
 console.log(JSON.stringify(result, null, 2));
-if (missingActive.length || unexpected.length || profile.sourceCommit !== 'd1ab0283e09369c2c734d3b8f93b65007441cf07') process.exitCode = 1;
+if (missingActive.length || unexpected.length || profile.sourceCommit !== '2d983fcbd7b2367d567ca8ccc689a378d08905e4') process.exitCode = 1;
