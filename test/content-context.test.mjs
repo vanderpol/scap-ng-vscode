@@ -42,7 +42,7 @@ test('benchmark contexts group related documents by package path and preserve ar
     catalogCount: 1
   });
   assert.equal(contexts[0].assessments.find(item => item.id === 'manual-assessment')?.mode, 'manual');
-  assert.equal(benchmarkContextLabels(contexts).get(contexts[0].key), 'Product Benchmark — direct-slice · v001.002.003');
+  assert.equal(benchmarkContextLabels(contexts).get(contexts[0].key), 'Product Benchmark');
   assert.equal(contexts[0].conditionCount, 1);
   assert.deepEqual(contexts[0].conditions, [{
     name: 'product-condition',
@@ -57,6 +57,19 @@ test('benchmark contexts group related documents by package path and preserve ar
   assert.equal(index.applicabilityOptions(contexts[0].packagePath).find(option => option.assessmentId === 'product-applicability-assessment')?.available, true);
 });
 
+
+test('benchmark labels expose canonical IDs only when human names collide', () => {
+  const base = { packagePath: '/workspace', profiles: [], catalogUris: [], ruleCount: 0, assessmentCount: 0, applicabilityCount: 0, conditionCount: 0, rules: [], assessments: [], applicability: [] };
+  const contexts = [
+    { ...base, key: 'one', benchmark: { uri: '', path: '', id: 'source-one-abc123', title: 'Ubuntu 24.04 LTS' } },
+    { ...base, key: 'two', benchmark: { uri: '', path: '', id: 'source-two-def456', title: 'Ubuntu 24.04 LTS' } },
+    { ...base, key: 'three', benchmark: { uri: '', path: '', id: 'source-three-ghi789', title: 'Ubuntu 22.04 LTS' } }
+  ];
+  const labels = benchmarkContextLabels(contexts);
+  assert.equal(labels.get('one'), 'Ubuntu 24.04 LTS — source-one-abc123');
+  assert.equal(labels.get('two'), 'Ubuntu 24.04 LTS — source-two-def456');
+  assert.equal(labels.get('three'), 'Ubuntu 22.04 LTS');
+});
 
 test('benchmark context platform inference covers application benchmarks', () => {
   const base = { packagePath: '/workspace', profiles: [], catalogUris: [], ruleCount: 0, assessmentCount: 0, applicabilityCount: 0, conditionCount: 0, rules: [], assessments: [], applicability: [] };

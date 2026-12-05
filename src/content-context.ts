@@ -227,12 +227,28 @@ function compactBenchmarkName(title: string | undefined): string | undefined {
   return compact ? (compact.length > 56 ? `${compact.slice(0, 53)}…` : compact) : undefined;
 }
 
-/** Labels use a short human name plus the stable logical ID and version. */
+/**
+ * Return labels for human selection surfaces without replacing canonical IDs.
+ *
+ * The source Benchmark ID is a machine identity and may contain an opaque
+ * provenance discriminator. It remains available in the details/provenance
+ * views, but displaying it in every picker makes content selection needlessly
+ * difficult. A title-derived label is safe when it is unique in the current
+ * selection set; only an actual display collision gets the canonical ID as a
+ * disambiguator. This is presentation-only and never changes YAML, package
+ * manifests, references, or result identities.
+ */
 export function benchmarkContextLabels(contexts: readonly BenchmarkContextSummary[]): Map<string, string> {
-  return new Map(contexts.map(context => {
-    const identity = [context.benchmark.id, context.benchmark.version !== undefined ? `v${context.benchmark.version}` : undefined].filter(Boolean).join(' · ');
-    const name = compactBenchmarkName(context.benchmark.title);
-    return [context.key, [name, identity].filter(Boolean).join(' — ') || context.packagePath];
+  const bases = contexts.map(context => compactBenchmarkName(context.benchmark.title) ?? context.packagePath);
+  const counts = new Map<string, number>();
+  for (const base of bases) counts.set(base, (counts.get(base) ?? 0) + 1);
+  return new Map(contexts.map((context, index) => {
+    const base = bases[index];
+    if ((counts.get(base) ?? 0) > 1) {
+      const identity = context.benchmark.id ? ` — ${context.benchmark.id}` : '';
+      return [context.key, `${base}${identity}`];
+    }
+    return [context.key, base];
   }));
 }
 
