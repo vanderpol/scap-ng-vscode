@@ -369,8 +369,9 @@ function aiTransientFailure(value: unknown): boolean {
 
 /**
  * Run the expensive assisted heuristic only for the selected Benchmark's
- * actual automation gaps. This is deliberately opt-in: indexing and Home
- * rendering never open source files or execute the heuristic.
+ * actual automation gaps. It is scoped to the selected Benchmark and may run
+ * automatically when Home is opened; indexing unrelated content never opens
+ * source files or executes the heuristic.
  */
 async function analyzeBenchmarkAutomation(api: any, index: WorkspaceIndex, state: BenchmarkContextState, pack: MetadataPack, selected: BenchmarkContextSummary, progress?: any, token?: any): Promise<BenchmarkAutomationAnalysis> {
   const gaps = selected.rules.filter(rule => rule.automationStatus === 'needs-automation');
@@ -3757,7 +3758,17 @@ export function activate(context: vscode.ExtensionContext) {
     };
   };
   const automationAnalysisRuns = new Map<string, Promise<BenchmarkAutomationAnalysis | undefined>>();
+  // Results are in-memory and derived from source files. A save can happen
+  // while a pass is reading those files, so generation prevents an older pass
+  // from repopulating the cache after its scope has been invalidated.
+  const automationAnalysisGenerations = new Map<string, number>();
   let homeRequested = false;
+  const invalidateBenchmarkAutomationAnalysis = (key: string) => {
+    const generation = (automationAnalysisGenerations.get(key) ?? 0) + 1;
+    automationAnalysisGenerations.set(key, generation);
+    automationAnalysis.delete(key);
+    return generation;
+  };
   const ensureBenchmarkAutomationAnalysis = async (force = false, expectedKey?: string): Promise<BenchmarkAutomationAnalysis | undefined> => {
     // Home can render while startup/selection hydration is still indexing.
     if (benchmarkState.indexing && !benchmarkState.ready) return undefined;
@@ -3773,22 +3784,31 @@ export function activate(context: vscode.ExtensionContext) {
     const loaded = loadPack(selected.benchmark.path) ?? pack;
     if (!loaded) return undefined;
     const runningState: BenchmarkAutomationAnalysis = { state: 'running', likelyAutomatable: 0, likelyRuleUris: [], scanned: 0, total: selected.automation.needsAutomation };
+    const generation = automationAnalysisGenerations.get(selected.key) ?? 0;
     automationAnalysis.set(selected.key, runningState);
     WelcomePanel.updateContext(welcomeContextInfo(), Boolean(pack));
-    const run = (async () => {
+    let run!: Promise<BenchmarkAutomationAnalysis | undefined>;
+    run = (async () => {
       try {
         const result = api.window.withProgress
           ? await api.window.withProgress({ location: api.ProgressLocation?.Notification ?? 15, title: 'Analyzing Benchmark automation gaps…', cancellable: true }, (progress: any, token: any) => analyzeBenchmarkAutomation(api, index, benchmarkState, loaded, selected, progress, token))
           : await analyzeBenchmarkAutomation(api, index, benchmarkState, loaded, selected);
-        automationAnalysis.set(selected.key, result);
-        WelcomePanel.updateContext(welcomeContextInfo(), Boolean(pack));
+        // A save may have invalidated this pass while it was in progress. Do
+        // not let its pre-save result overwrite the newly invalidated state.
+        if (automationAnalysisGenerations.get(selected.key) === generation) {
+          automationAnalysis.set(selected.key, result);
+          WelcomePanel.updateContext(welcomeContextInfo(), Boolean(pack));
+        }
         return result;
       } catch (error) {
-        automationAnalysis.delete(selected.key);
-        WelcomePanel.updateContext(welcomeContextInfo(), Boolean(pack));
+        if (automationAnalysisGenerations.get(selected.key) === generation) {
+          automationAnalysis.delete(selected.key);
+          WelcomePanel.updateContext(welcomeContextInfo(), Boolean(pack));
+        }
         throw error;
       } finally {
-        automationAnalysisRuns.delete(selected.key);
+        // A replacement pass may already be registered for this key.
+        if (automationAnalysisRuns.get(selected.key) === run) automationAnalysisRuns.delete(selected.key);
       }
     })();
     automationAnalysisRuns.set(selected.key, run);
@@ -4258,7 +4278,36 @@ export function activate(context: vscode.ExtensionContext) {
     if (activeEditor?.document?.uri?.toString?.() === document.uri?.toString?.()) authoringSidebar.setEditor(activeEditor);
     void refreshYamlStatus(document);
   };
-  context.subscriptions.push(vscode.workspace.onDidOpenTextDocument(inspect), vscode.workspace.onDidSaveTextDocument(document => { automationAnalysis.clear(); inspect(document); WelcomePanel.updateContext(welcomeContextInfo(), Boolean(pack)); }));
+  const onSaveTextDocument = async (document: any) => {
+    const selectedBeforeSave = benchmarkState.authoringMode === 'benchmark'
+      ? benchmarkContextForKey(benchmarkContexts(index, benchmarkState.importedRoots), benchmarkState.activeKey)
+      : undefined;
+    const savedPath = String(document?.uri?.fsPath ?? document?.fileName ?? '');
+    // Only source inside the selected Benchmark can change its analysis. Keep
+    // other cached Benchmark results warm when an unrelated YAML file saves.
+    const invalidatedKey = selectedBeforeSave && pathWithinIndexedRoot(savedPath, selectedBeforeSave.packagePath)
+      ? selectedBeforeSave.key
+      : undefined;
+    const previousRun = invalidatedKey ? automationAnalysisRuns.get(invalidatedKey) : undefined;
+    const invalidatedGeneration = invalidatedKey ? invalidateBenchmarkAutomationAnalysis(invalidatedKey) : undefined;
+    inspect(document);
+    if (invalidatedKey) {
+      // Update the index from the just-saved document before restarting. The
+      // file watcher will also observe this save, but relying on watcher order
+      // leaves the analysis with the pre-save Rule/Assessment graph.
+      try { await updateIndexedUri(index, document.uri, tree, api, indexDiagnostics, benchmarkState); } catch { /* diagnostics/index refresh remains best-effort here */ }
+      // If a pass was already reading the old source, wait for it before
+      // starting the replacement. This keeps the expensive analysis single
+      // flight while the generation guard above makes stale completion safe.
+      try { await previousRun; } catch { /* the replacement pass reports current-source state */ }
+      if (invalidatedGeneration !== automationAnalysisGenerations.get(invalidatedKey)) return;
+      if (homeRequested && benchmarkState.activeKey === invalidatedKey) {
+        void ensureBenchmarkAutomationAnalysis(false, invalidatedKey).catch(() => { /* automatic Home analysis stays non-blocking */ });
+      }
+    }
+    WelcomePanel.updateContext(welcomeContextInfo(), Boolean(pack));
+  };
+  context.subscriptions.push(vscode.workspace.onDidOpenTextDocument(inspect), vscode.workspace.onDidSaveTextDocument(onSaveTextDocument));
   if (api.workspace.onDidChangeTextDocument) context.subscriptions.push(api.workspace.onDidChangeTextDocument((event: any) => inspect(event.document)));
   if (api.window.onDidChangeActiveTextEditor) context.subscriptions.push(api.window.onDidChangeActiveTextEditor((editor: any) => { authoringSidebar.setEditor(editor); void refreshYamlStatus(editor?.document); }));
   if (api.window.onDidChangeTextEditorSelection) context.subscriptions.push(api.window.onDidChangeTextEditorSelection((event: any) => authoringSidebar.setEditor(event.textEditor)));

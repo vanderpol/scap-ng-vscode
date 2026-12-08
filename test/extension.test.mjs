@@ -158,6 +158,14 @@ test('Benchmark counters use dedicated searchable source navigation and editable
   assert.match(extensionSource, /removeWithin\(scopePackagePath/);
   assert.match(extensionSource, /Home's refresh action is deliberately package-scoped/);
   assert.match(extensionSource, /automationAnalysis\.delete\(selected\.key\)/);
+  assert.match(extensionSource, /const onSaveTextDocument = async/);
+  assert.match(extensionSource, /selectedBeforeSave/);
+  assert.match(extensionSource, /pathWithinIndexedRoot\(savedPath, selectedBeforeSave\.packagePath\)/);
+  assert.match(extensionSource, /invalidateBenchmarkAutomationAnalysis/);
+  assert.match(extensionSource, /automationAnalysisGenerations/);
+  assert.match(extensionSource, /await updateIndexedUri\(index, document\.uri, tree, api, indexDiagnostics, benchmarkState\)/);
+  assert.match(extensionSource, /ensureBenchmarkAutomationAnalysis\(false, invalidatedKey\)/);
+  assert.doesNotMatch(extensionSource, /onDidSaveTextDocument\(document => \{ automationAnalysis\.clear\(\)/);
   assert.match(extensionSource, /Select a Benchmark before refreshing Benchmark data/);
   assert.match(extensionSource, /pathWithinIndexedRoot/);
   assert.match(extensionSource, /benchmarkContextViewData/);
