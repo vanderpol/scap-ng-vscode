@@ -86,6 +86,9 @@ test('Home page prioritizes Assessment navigation without redundant sidebar acti
   assert.match(welcomeSource, /data-benchmark-section/);
   assert.match(welcomeSource, /editorOptions|openEditorOptions/);
   assert.match(welcomeSource, /scapNg\.openBenchmarkContext/);
+  assert.match(welcomeSource, /registerSerializer/);
+  assert.match(welcomeSource, /Home context unavailable/);
+  assert.match(extensionSource, /WelcomePanel\.registerSerializer/);
   assert.doesNotMatch(welcomeSource, /source files/);
   assert.doesNotMatch(welcomeSource, /sourceLinks/);
   assert.match(extensionSource, /openBenchmarkSourceChooserPanel/);

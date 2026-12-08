@@ -18,6 +18,7 @@
     "package": "npm run package:vsix",
     "package:vsix": "npm run build && node scripts/package-vsix.mjs",
     "test:host": "npm run build && node scripts/host-acceptance-probe.mjs",
+    "test:host:home": "npm run build && node scripts/home-host-probe.mjs",
     "test:host:mutation": "npm run build && node scripts/schema-mutation-host-probe.mjs",
     "test:host:redhat": "npm run build && npm run verify:test-deps && node scripts/host-acceptance-probe.mjs",
     "verify:test-deps": "node scripts/verify-redhat-yaml.mjs",

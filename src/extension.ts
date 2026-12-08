@@ -3774,18 +3774,18 @@ export function activate(context: vscode.ExtensionContext) {
     if (!loaded) return undefined;
     const runningState: BenchmarkAutomationAnalysis = { state: 'running', likelyAutomatable: 0, likelyRuleUris: [], scanned: 0, total: selected.automation.needsAutomation };
     automationAnalysis.set(selected.key, runningState);
-    WelcomePanel.updateContext(welcomeContextInfo(), Boolean(pack));
+    WelcomePanel.updateContext(welcomeContextInfo, Boolean(pack));
     const run = (async () => {
       try {
         const result = api.window.withProgress
           ? await api.window.withProgress({ location: api.ProgressLocation?.Notification ?? 15, title: 'Analyzing Benchmark automation gaps…', cancellable: true }, (progress: any, token: any) => analyzeBenchmarkAutomation(api, index, benchmarkState, loaded, selected, progress, token))
           : await analyzeBenchmarkAutomation(api, index, benchmarkState, loaded, selected);
         automationAnalysis.set(selected.key, result);
-        WelcomePanel.updateContext(welcomeContextInfo(), Boolean(pack));
+        WelcomePanel.updateContext(welcomeContextInfo, Boolean(pack));
         return result;
       } catch (error) {
         automationAnalysis.delete(selected.key);
-        WelcomePanel.updateContext(welcomeContextInfo(), Boolean(pack));
+        WelcomePanel.updateContext(welcomeContextInfo, Boolean(pack));
         throw error;
       } finally {
         automationAnalysisRuns.delete(selected.key);
@@ -3808,6 +3808,10 @@ export function activate(context: vscode.ExtensionContext) {
   registerYamlHoverProvider(context, () => pack, api);
   registerYamlCodeActions(context, () => pack, api);
   const build = readBuildInfo(context.extensionPath);
+  // Reattach a retained Home webview after an extension-host reload. Without
+  // a serializer VS Code can keep the old tab visible while the new host has
+  // no panel reference to update or reopen it.
+  WelcomePanel.registerSerializer(context, () => Boolean(pack), build, welcomeContextInfo);
   // Test harness hook only: a real Extension Development Host can open the
   // graphical surface for screenshot/host receipts without changing the
   // default YAML-first activation path.
@@ -3886,7 +3890,7 @@ export function activate(context: vscode.ExtensionContext) {
     // usage pages, diagnostics, and the Assessment Studio tree.
     publishIndexDiagnostics(index, indexDiagnostics, api);
     tree.refresh();
-    WelcomePanel.updateContext(welcomeContextInfo(), Boolean(pack));
+    WelcomePanel.updateContext(welcomeContextInfo, Boolean(pack));
     authoringSidebar.refreshContext();
     for (const listener of benchmarkState.refreshListeners) listener();
     if (homeRequested) void ensureBenchmarkAutomationAnalysis().catch(() => { /* keep background Home analysis non-blocking */ });
@@ -4258,7 +4262,7 @@ export function activate(context: vscode.ExtensionContext) {
     if (activeEditor?.document?.uri?.toString?.() === document.uri?.toString?.()) authoringSidebar.setEditor(activeEditor);
     void refreshYamlStatus(document);
   };
-  context.subscriptions.push(vscode.workspace.onDidOpenTextDocument(inspect), vscode.workspace.onDidSaveTextDocument(document => { automationAnalysis.clear(); inspect(document); WelcomePanel.updateContext(welcomeContextInfo(), Boolean(pack)); }));
+  context.subscriptions.push(vscode.workspace.onDidOpenTextDocument(inspect), vscode.workspace.onDidSaveTextDocument(document => { automationAnalysis.clear(); inspect(document); WelcomePanel.updateContext(welcomeContextInfo, Boolean(pack)); }));
   if (api.workspace.onDidChangeTextDocument) context.subscriptions.push(api.workspace.onDidChangeTextDocument((event: any) => inspect(event.document)));
   if (api.window.onDidChangeActiveTextEditor) context.subscriptions.push(api.window.onDidChangeActiveTextEditor((editor: any) => { authoringSidebar.setEditor(editor); void refreshYamlStatus(editor?.document); }));
   if (api.window.onDidChangeTextEditorSelection) context.subscriptions.push(api.window.onDidChangeTextEditorSelection((event: any) => authoringSidebar.setEditor(event.textEditor)));

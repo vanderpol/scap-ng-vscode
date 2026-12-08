@@ -18,6 +18,8 @@ export interface WelcomeContextInfo {
   automation?: RuleAutomationSummary;
   automationAnalysis?: { state: 'not-run' | 'running' | 'complete'; likelyAutomatable: number; scanned: number; total: number; analyzedAt?: string };
   cachedReviewCount?: number;
+  /** Non-fatal context/indexing diagnostic; Home must remain usable when content state is unavailable. */
+  contextError?: string;
 }
 
 function escapeHtml(value: unknown): string { return String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;'); }
@@ -37,7 +39,8 @@ function html(packLoaded: boolean, build: WelcomeBuildInfo, contextInfo: Welcome
     : standalone
       ? `Standalone Assessment mode. A saved Benchmark root can be restored at any time.${rootSummary}`
       : `No Benchmark is selected. You can still work on standalone Assessments; choose a root to enable Benchmark-scoped authoring.${rootSummary}`;
-  const escapedStatus = escapeHtml(`${status}${packLoaded ? '' : ' Guided authoring and schema validation still require editor setup.'}`);
+  const contextDiagnostic = contextInfo.contextError ? ` Home context diagnostic: ${contextInfo.contextError}` : '';
+  const escapedStatus = escapeHtml(`${status}${packLoaded ? '' : ' Guided authoring and schema validation still require editor setup.'}${contextDiagnostic}`);
   const root = escapeHtml(contextInfo.benchmarkRootPath ?? '');
   const rawLabel = contextInfo.benchmarkLabel ?? 'Selected Benchmark';
   const benchmarkId = contextInfo.benchmarkId ? String(contextInfo.benchmarkId) : '';
@@ -75,29 +78,64 @@ function html(packLoaded: boolean, build: WelcomeBuildInfo, contextInfo: Welcome
 
 export class WelcomePanel {
   private static panel: any;
-  static updateContext(info: WelcomeContextInfo, packLoaded = true) {
-    if (!this.panel) return;
-    const rootSummary = info.benchmarkRootPath ? ` Benchmark root: ${info.benchmarkRootPath}.` : '';
-    const statusText = info.benchmarkRootSelected
-      ? `Benchmark context selected. New and existing Assessment work is scoped to this Benchmark.${rootSummary}${packLoaded ? '' : ' Guided authoring and schema validation still require editor setup.'}`
-      : info.authoringMode === 'standalone'
-        ? `Standalone Assessment mode. A saved Benchmark root can be restored at any time.${rootSummary}${packLoaded ? '' : ' Guided authoring and schema validation still require editor setup.'}`
-        : `No Benchmark is selected. Standalone Assessments remain available; choose a root to enable Benchmark-scoped authoring.${rootSummary}${packLoaded ? '' : ' Guided authoring and schema validation still require editor setup.'}`;
-    this.panel.webview.postMessage({ type: 'context', ...info, statusText });
-  }
-  static open(context: vscode.ExtensionContext, getPack: () => boolean, build: WelcomeBuildInfo, getContext: () => WelcomeContextInfo = () => ({ benchmarkRootSelected: false })) {
-    const api: any = vscode;
-    if (this.panel) {
-      this.panel.webview.html = html(getPack(), build, getContext());
-      this.panel.reveal(api.ViewColumn?.One ?? 1);
-      return;
+
+  /**
+   * Home is also the recovery surface for a failed/partial content scan. Do
+   * not let a malformed or mid-reload index make the webview blank or prevent
+   * the command from opening; preserve the diagnostic in the rendered status.
+   */
+  private static context(getContext: () => WelcomeContextInfo): WelcomeContextInfo {
+    try {
+      return getContext();
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      console.error('[SCAP-NG] Home context unavailable:', error);
+      return {
+        benchmarkRootSelected: false,
+        authoringMode: 'standalone',
+        contextError: detail || 'The selected Benchmark context could not be read.'
+      };
     }
-    const panel = api.window.createWebviewPanel('scapNg.welcome', 'SCAP-NG Home', api.ViewColumn?.One ?? 1, { enableScripts: true, retainContextWhenHidden: true });
+  }
+
+  private static render(getPack: () => boolean, build: WelcomeBuildInfo, getContext: () => WelcomeContextInfo): string {
+    const contextInfo = this.context(getContext);
+    try {
+      return html(getPack(), build, contextInfo);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      console.error('[SCAP-NG] Home rendering failed:', error);
+      const safeDetail = escapeHtml(detail || 'Unknown Home rendering error');
+      return `<!doctype html><html><body style="font-family:var(--vscode-font-family);color:var(--vscode-foreground);padding:24px"><h1>SCAP-NG Home</h1><p>Home opened, but its Benchmark summary could not be rendered.</p><p style="color:var(--vscode-errorForeground)">Diagnostic: ${safeDetail}</p><p>Use <strong>SCAP-NG: Refresh Benchmark data</strong> after correcting the content root.</p></body></html>`;
+    }
+  }
+
+  static updateContext(infoOrGetter: WelcomeContextInfo | (() => WelcomeContextInfo), packLoaded = true) {
+    if (!this.panel) return;
+    const info = typeof infoOrGetter === 'function' ? this.context(infoOrGetter) : infoOrGetter;
+    const rootSummary = info.benchmarkRootPath ? ` Benchmark root: ${info.benchmarkRootPath}.` : '';
+    const diagnostic = info.contextError ? ` Home context diagnostic: ${info.contextError}` : '';
+    const statusText = info.benchmarkRootSelected
+      ? `Benchmark context selected. New and existing Assessment work is scoped to this Benchmark.${rootSummary}${packLoaded ? '' : ' Guided authoring and schema validation still require editor setup.'}${diagnostic}`
+      : info.authoringMode === 'standalone'
+        ? `Standalone Assessment mode. A saved Benchmark root can be restored at any time.${rootSummary}${packLoaded ? '' : ' Guided authoring and schema validation still require editor setup.'}${diagnostic}`
+        : `No Benchmark is selected. Standalone Assessments remain available; choose a root to enable Benchmark-scoped authoring.${rootSummary}${packLoaded ? '' : ' Guided authoring and schema validation still require editor setup.'}${diagnostic}`;
+    try {
+      const result = this.panel.webview.postMessage({ type: 'context', ...info, statusText });
+      void result?.catch?.(() => { /* panel was disposed between the guard and post */ });
+    } catch (error) {
+      console.error('[SCAP-NG] Home context update failed:', error);
+      this.panel = undefined;
+    }
+  }
+
+  private static attach(context: vscode.ExtensionContext, panel: any, getPack: () => boolean, build: WelcomeBuildInfo, getContext: () => WelcomeContextInfo) {
+    const api: any = vscode;
     this.panel = panel;
-    panel.webview.html = html(getPack(), build, getContext());
+    panel.webview.html = this.render(getPack, build, getContext);
     panel.webview.onDidReceiveMessage(async (message: any) => {
       if (message.type === 'ready') {
-        this.updateContext(getContext(), getPack());
+        this.updateContext(getContext, getPack());
         return;
       }
       if (message.type !== 'command' || typeof message.command !== 'string') return;
@@ -114,5 +152,37 @@ export class WelcomePanel {
     });
     panel.onDidDispose(() => { if (this.panel === panel) this.panel = undefined; });
     context.subscriptions.push(panel);
+  }
+
+  static registerSerializer(context: vscode.ExtensionContext, getPack: () => boolean, build: WelcomeBuildInfo, getContext: () => WelcomeContextInfo) {
+    const register = (vscode.window as any).registerWebviewPanelSerializer;
+    if (typeof register !== 'function') return;
+    try {
+      const disposable = register.call(vscode.window, 'scapNg.welcome', {
+        deserializeWebviewPanel: async (panel: any) => this.attach(context, panel, getPack, build, getContext)
+      });
+      if (disposable) context.subscriptions.push(disposable);
+    } catch (error) {
+      // Serializer support is a recovery enhancement, not an activation
+      // prerequisite. A host that rejects registration must still open Home.
+      console.error('[SCAP-NG] Home serializer registration failed:', error);
+    }
+  }
+
+  static open(context: vscode.ExtensionContext, getPack: () => boolean, build: WelcomeBuildInfo, getContext: () => WelcomeContextInfo = () => ({ benchmarkRootSelected: false })) {
+    const api: any = vscode;
+    if (this.panel) {
+      try {
+        this.panel.webview.html = this.render(getPack, build, getContext);
+        this.panel.reveal(api.ViewColumn?.One ?? 1);
+        return;
+      } catch (error) {
+        console.error('[SCAP-NG] Existing Home panel could not be reused:', error);
+        try { this.panel.dispose(); } catch { /* panel may already be gone */ }
+        this.panel = undefined;
+      }
+    }
+    const panel = api.window.createWebviewPanel('scapNg.welcome', 'SCAP-NG Home', api.ViewColumn?.One ?? 1, { enableScripts: true, retainContextWhenHidden: true });
+    this.attach(context, panel, getPack, build, getContext);
   }
 }
