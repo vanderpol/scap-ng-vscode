@@ -93,6 +93,13 @@ test('Home page prioritizes Assessment navigation without redundant sidebar acti
   assert.match(extensionSource, /section === 'assessments'/);
   assert.doesNotMatch(welcomeSource, /Open Authoring Sidebar/);
   assert.ok(welcomeSource.indexOf('id="contextCard"') < welcomeSource.indexOf('id="packStatus"'), 'Benchmark context status follows the selected Benchmark card');
+  assert.match(welcomeSource, /benchmark-identity/);
+  assert.match(welcomeSource, /Canonical Benchmark identity and version/);
+  assert.match(extensionSource, /benchmarkId: selected\.benchmark\.id/);
+  assert.match(extensionSource, /benchmarkVersion: selected\.benchmark\.version/);
+  assert.match(extensionSource, /choice-version/);
+  assert.match(extensionSource, /choice-id/);
+  assert.match(extensionSource, /benchmarkContextDisplayName/);
 });
 
 test('Benchmark counters use dedicated searchable source navigation and editable entity inspectors', () => {
