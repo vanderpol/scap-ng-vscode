@@ -4356,17 +4356,20 @@ export function activate(context: vscode.ExtensionContext) {
     if (!loadPack(selected.benchmark.path) && !pack) { await api.window.showWarningMessage('A verified offline metadata pack is required for automation analysis.'); return; }
     try {
       const result = await ensureBenchmarkAutomationAnalysis(true, selected.key);
-      if (result) await api.window.showInformationMessage(result.state === 'complete'
-        ? `Automation analysis complete: ${result.likelyAutomatable} of ${result.total} Rules look promising for author review.`
-        : result.error
-          ? `Automation analysis failed: ${result.error}`
-          : `Automation analysis stopped after ${result.scanned} of ${result.total} Rules; results are incomplete. Manual Rule automation remains available.`);
-      else await api.window.showWarningMessage('Automation analysis did not start because the selected Benchmark is still being restored or is no longer indexed. Refresh Benchmark data, then restart analysis.');
-      // The terminal result is now in the in-memory context. Rebuild Home so
-      // the visible Likely automatable stat cannot remain on its pre-analysis
-      // TBD snapshot when a retained webview misses the context update.
       if (result) {
-        WelcomePanel.open(context, () => Boolean(pack), build, welcomeContextInfo);
+        // Render the returned terminal result directly, rather than asking
+        // Home to look it up again after a retained-webview or selection race.
+        // This is intentionally before the notification so the visible stat
+        // changes as soon as the popup reports completion.
+        const terminalContext = welcomeContextInfo();
+        WelcomePanel.open(context, () => Boolean(pack), build, () => ({ ...terminalContext, automationAnalysis: result }));
+        await api.window.showInformationMessage(result.state === 'complete'
+          ? `Automation analysis complete: ${result.likelyAutomatable} of ${result.total} Rules look promising for author review.`
+          : result.error
+            ? `Automation analysis failed: ${result.error}`
+            : `Automation analysis stopped after ${result.scanned} of ${result.total} Rules; results are incomplete. Manual Rule automation remains available.`);
+      } else {
+        await api.window.showWarningMessage('Automation analysis did not start because the selected Benchmark is still being restored or is no longer indexed. Refresh Benchmark data, then restart analysis.');
       }
     } catch (error) {
       const diagnostic = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
