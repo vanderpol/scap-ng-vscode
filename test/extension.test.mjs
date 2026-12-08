@@ -536,8 +536,7 @@ test('automation analysis reports progress and can be restarted without strandin
   assert.match(extensionSource, /publishProgress/);
   assert.match(extensionSource, /Benchmark automation analysis failed for/);
   assert.match(extensionSource, /Manual Benchmark automation analysis command failed/);
-  assert.match(extensionSource, /Benchmark automation analysis failed for/);
-  assert.match(extensionSource, /Manual Benchmark automation analysis command failed/);
+  assert.match(extensionSource, /WelcomePanel\.open\(context, \(\) => Boolean\(pack\), build, welcomeContextInfo\)/);
   assert.match(welcomeSource, /Restart analysis/);
   assert.match(welcomeSource, /Automation analysis failed/);
   assert.match(welcomeSource, /registerWebviewPanelSerializer/);
