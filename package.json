@@ -13,6 +13,8 @@
     "bootstrap:deps": "python3 scripts/bootstrap_dependencies.py",
     "bootstrap:pack": "python3 scripts/bootstrap_dependencies.py --with-pack",
     "verify:offline": "python3 scripts/bootstrap_dependencies.py --offline --with-pack",
+    "bootstrap:content": "python3 scripts/bootstrap_content_release.py",
+    "verify:content:offline": "python3 scripts/bootstrap_content_release.py --offline",
     "package": "npm run package:vsix",
     "package:vsix": "npm run build && node scripts/package-vsix.mjs",
     "test:host": "npm run build && node scripts/host-acceptance-probe.mjs",
@@ -86,7 +88,9 @@
     "onCommand:scapNg.openBenchmarkConditions",
     "onCommand:scapNg.analyzeBenchmarkAutomation",
     "onCommand:scapNg.openAiConfiguration",
-    "onCommand:scapNg.testAiAuthoring"
+    "onCommand:scapNg.openEditorOptions",
+    "onCommand:scapNg.testAiAuthoring",
+    "onCommand:scapNg.openBatchReviewQueue"
   ],
   "contributes": {
     "commands": [
@@ -104,7 +108,11 @@
       },
       {
         "command": "scapNg.openAiConfiguration",
-        "title": "SCAP-NG: Configure AI-assisted authoring"
+        "title": "SCAP-NG: Open AI options"
+      },
+      {
+        "command": "scapNg.openEditorOptions",
+        "title": "SCAP-NG: Open editor options"
       },
       {
         "command": "scapNg.openWelcome",
@@ -213,6 +221,10 @@
       {
         "command": "scapNg.testAiAuthoring",
         "title": "SCAP-NG: Test configured AI authoring"
+      },
+      {
+        "command": "scapNg.openBatchReviewQueue",
+        "title": "SCAP-NG: Review saved AI drafts"
       }
     ],
     "viewsContainers": {
@@ -295,15 +307,17 @@
           "type": "string",
           "enum": [
             "none",
-            "local",
+            "codex-local",
+            "remote",
             "vscode",
-            "remote"
+            "local"
           ],
           "enumDescriptions": [
             "Do not use AI assistance. The deterministic offline workflow remains available separately.",
-            "Use a model served by a local loopback endpoint; no internet connection is required.",
+            "Use the locally available Codex CLI through the host environment; optionally override its model for editor requests. No token is stored by this extension.",
+            "Use an explicitly configured enterprise or remote HTTPS endpoint after reviewing data scope.",
             "Use an approved model exposed through the VS Code Language Model API when available.",
-            "Use an explicitly configured enterprise or remote HTTPS endpoint after reviewing data scope."
+            "Use a model served by a local loopback endpoint; no internet connection is required."
           ],
           "default": "none",
           "scope": "window",
@@ -313,13 +327,50 @@
           "type": "string",
           "default": "",
           "scope": "window",
-          "description": "Optional AI endpoint. Local mode accepts loopback HTTP(S); remote mode requires HTTPS. Credentials are not stored in this setting."
+          "description": "Optional AI endpoint. Local mode accepts loopback HTTP(S); remote mode requires HTTPS. Codex (local) ignores this field and uses the host Codex CLI configuration. Credentials are not stored in this setting."
         },
         "scapNg.ai.model": {
           "type": "string",
           "default": "",
           "scope": "window",
-          "description": "Optional model identifier or hint. The VS Code provider will be discovered later when the Language Model API is available."
+          "description": "Optional model identifier for remote or local endpoint AI providers. Codex (local) uses the separate Codex model override setting."
+        },
+        "scapNg.ai.codexModel": {
+          "type": "string",
+          "default": "",
+          "scope": "window",
+          "description": "Optional exact Codex model override. Empty uses the model and reasoning settings configured by the host Codex CLI."
+        },
+        "scapNg.ai.codexReasoningEffort": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "host",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "enumDescriptions": [
+            "Automatically choose Low, Medium, or High from the immutable procedure text; recommended for most authoring.",
+            "Use the reasoning effort from the host Codex config.toml.",
+            "Fast option for simple, single-check procedures; use when latency matters.",
+            "Recommended default for most SCAP-NG authoring; usually balances speed and accuracy.",
+            "Use for complex or ambiguous procedures with multiple Tests, applicability branches, wildcards, or organizational inputs; slower.",
+            "Use only for exceptionally difficult authoring cases; may be substantially slower.",
+            "Use only for exceptionally difficult authoring cases; may be substantially slower."
+          ],
+          "default": "auto",
+          "scope": "window",
+          "description": "Per-request Codex reasoning effort. Automatic analyzes each procedure locally and chooses Low, Medium, or High; Medium is the usual choice and High is reserved for complex/ambiguous procedures. The total authoring deadline is 240 seconds. Host preserves the Codex CLI setting; unsupported model/effort combinations may be rejected by Codex."
+        },
+        "scapNg.ai.batchConcurrency": {
+          "type": "number",
+          "default": 4,
+          "minimum": 1,
+          "maximum": 8,
+          "description": "Shared maximum concurrent Rules for interactive and overnight AI batches. Defaults to 4 and is capped at 8; each Rule still runs accuracy stages sequentially."
         }
       }
     },

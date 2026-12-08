@@ -126,3 +126,86 @@ test('indexes external Assessment dependencies in Evaluate and resolves exact ta
   }]);
   assert.equal(index.diagnostics().length, 0);
 });
+
+test('clearing the index removes the prior corpus before an exclusive root is loaded', () => {
+  const index = new WorkspaceIndex();
+  index.update('/workspace/legacy/benchmark.yaml', 'benchmark:\n  id: legacy-040\n  title: Legacy 0.4.0\n');
+  assert.equal(index.byKind('benchmark').length, 1);
+  index.clear();
+  assert.equal(index.all().length, 0);
+  assert.equal(index.diagnostics().length, 0);
+  index.update('/imports/q4/benchmark.yaml', 'benchmark:\n  id: q4-041\n  title: Q4 2026 0.4.1\n');
+  assert.deepEqual(index.byKind('benchmark').map(item => item.id), ['q4-041']);
+});
+
+test('indexes provenance-only applicability conditions and declared Benchmark CPE metadata', () => {
+  const index = new WorkspaceIndex();
+  index.update('benchmark.yaml', `benchmark:
+  id: b
+  platform:
+    id: fixture-platform
+    title: Fixture platform
+    expected_cpe_identities:
+      - value: cpe:/o:fixture:os:1
+        binding: cpe_uri_2_2
+        source:
+          kind: cpe_platform
+          id: cpe:/o:fixture:os:1
+          sha256: ${'a'.repeat(64)}
+  applicability_catalog: catalog
+`);
+  index.update('applicability.yaml', `applicability:
+  id: catalog
+  conditions:
+    cpe-platform:
+      source:
+        kind: cpe_platform
+        id: cpe:/o:fixture:os:1
+        sha256: ${'b'.repeat(64)}
+`);
+  const benchmark = index.get('benchmark.yaml');
+  const catalog = index.get('applicability.yaml');
+  assert.deepEqual(benchmark.benchmarkPlatformIdentities.map(item => item.value), ['cpe:/o:fixture:os:1']);
+  assert.deepEqual(catalog.applicabilityConditions, [{
+    name: 'cpe-platform',
+    path: '/applicability/conditions/cpe-platform',
+    catalogUri: 'applicability.yaml',
+    source: { kind: 'cpe_platform', id: 'cpe:/o:fixture:os:1', sha256: 'b'.repeat(64) }
+  }]);
+  assert.equal(index.applicabilityOptions().length, 0);
+});
+
+test('coverage sidecars retain inherited Benchmark applicability without entering the YAML document index', () => {
+  const index = new WorkspaceIndex();
+  index.updateCoverage('/workspace/pkg/coverage.json', JSON.stringify({
+    rules: [{
+      artifacts: ['authoring/direct-slice/rules/rule.json'],
+      applicability: { levels: [{ kind: 'benchmark', id: 'source-benchmark', conditions: [{ condition: 'platform-condition' }] }] }
+    }]
+  }));
+  const coverage = index.coverageForPackage('/workspace/pkg');
+  assert.deepEqual(coverage?.rules[0], {
+    artifactPaths: ['authoring/direct-slice/rules/rule.json'],
+    levels: [{ kind: 'benchmark', sourceId: 'source-benchmark', conditions: ['platform-condition'] }]
+  });
+  assert.equal(index.all().length, 0);
+  index.clear();
+  assert.equal(index.coverageForPackage('/workspace/pkg'), undefined);
+});
+
+test('replaces one indexed package without clearing another package', () => {
+  const index = new WorkspaceIndex();
+  index.update('file:///content/a/rule.yaml', rule('a-rule', 'a-assessment'), '/content/a/rules/rule.yaml');
+  index.update('file:///content/a/old.assessment.yaml', assessment('old-a'), '/content/a/assessments/old.assessment.yaml');
+  index.update('file:///content/b/rule.yaml', rule('b-rule', 'b-assessment'), '/content/b/rules/rule.yaml');
+  index.update('file:///content/b/assessment.yaml', assessment('b-assessment'), '/content/b/assessments/assessment.yaml');
+  index.update('file:///content/ab/unrelated.yaml', assessment('unrelated'), '/content/ab/unrelated.yaml');
+
+  index.removeWithin('/content/a', new Set(['file:///content/a/rule.yaml']));
+
+  assert.equal(index.get('file:///content/a/old.assessment.yaml'), undefined, 'deleted files in the refreshed package are removed');
+  assert.equal(index.get('file:///content/a/rule.yaml')?.id, 'a-rule');
+  assert.equal(index.get('file:///content/b/rule.yaml')?.id, 'b-rule', 'another package remains indexed');
+  assert.equal(index.get('file:///content/b/assessment.yaml')?.id, 'b-assessment');
+  assert.equal(index.get('file:///content/ab/unrelated.yaml')?.id, 'unrelated', 'a path sharing only the root prefix remains indexed');
+});

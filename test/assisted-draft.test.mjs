@@ -3,9 +3,71 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseDocument } from 'yaml';
 import { MetadataPack } from '../dist/metadata.js';
-import { createAssistedAssessment } from '../dist/assisted-draft.js';
+import { createAssistedAssessment, isLikelyAutomatableDraft } from '../dist/assisted-draft.js';
 
 const pack = new MetadataPack('.external/editor-pack', JSON.parse(readFileSync('schema-profile.json', 'utf8')));
+
+
+test('Amazon Linux chrony source rule keeps both checks and models the authorized server as organizational input', () => {
+  const result = createAssistedAssessment(pack, {
+    platform: 'amazon-linux-2023',
+    title: 'Amazon Linux 2023 must synchronize internal information system clocks to the authoritative time source at least every 24 hours.',
+    checkText: `Complete the source OCIL procedure ocil:navy.navwar.niwcatlantic.scc.amzlx23os:questionnaire:33701.
+Verify Amazon Linux 2023 chrony service specifies a maximum interval of 24 hours between requests sent to a United States Naval Observatory (USNO) server.
+$ sudo grep maxpoll /etc/chrony.conf
+server <USNO/DoW Server> iburst maxpoll 16
+If the "maxpoll" option is not configured, set to a number greater than 16, or the line is commented out, this is a finding.
+Verify Amazon Linux 2023 chrony service is configured to use authoritative USNO or appropriate DoW time source.
+$ sudo grep -i server /etc/chrony.conf
+server <USNO/DoW Server>
+If the parameter "server" is not set or is not set to an authoritative USNO or appropriate DoW time source, this is a finding.`
+  });
+  assert.equal(result.generatedMode, 'automated');
+  assert.equal(result.automationClass, 'organizational-input');
+  assert.deepEqual(Object.keys(result.document.assessment.inputs), ['authorized-time-server-input']);
+  assert.equal(Object.keys(result.document.assessment.tests).length, 2);
+  assert.deepEqual(result.diagnostics, []);
+  assert.equal(isLikelyAutomatableDraft(result, 'Verify the two objective chrony checks.'), true);
+});
+
+
+test('package finding wording keeps installed-package requirements as presence checks', () => {
+  const result = createAssistedAssessment(pack, {
+    platform: 'rhel',
+    title: 'SSH must be installed.',
+    checkText: 'Run rpm -q openssh-server and verify the package is installed. If the SSH package is not installed, this is a finding.'
+  });
+  assert.equal(result.generatedMode, 'automated');
+  const check = Object.values(result.document.assessment.tests)[0];
+  assert.equal(check.capability, 'linux.rpminfo');
+  assert.equal(check.require.item_requirement.items_found, 'one_or_more');
+});
+
+test('likely-automatable analysis rejects notification alternatives that need policy selection', () => {
+  const result = createAssistedAssessment(pack, {
+    platform: 'amazon-linux-2023',
+    title: 'AIDE must notify personnel of integrity anomalies.',
+    checkText: 'Verify AIDE notifies personnel by email and/or monitoring system trap. Notifications may also be sent to local consoles or hardware indications.'
+  });
+  assert.equal(isLikelyAutomatableDraft(result, 'Verify AIDE notifies personnel by email and/or monitoring system trap. Notifications may also be sent to local consoles or hardware indications.'), false);
+});
+
+test('likely-automatable analysis rejects partial dynamic populations but keeps concrete technical checks', () => {
+  const dynamic = createAssistedAssessment(pack, {
+    platform: 'rhel',
+    title: 'World-writable directories must be group-owned by approved groups.',
+    checkText: 'Verify world-writable directories. Run once for each local partition [PART]: find [PART] -xdev -type d -perm -0002 -gid +999 -print. If there is output, this is a finding.'
+  });
+  assert.equal(dynamic.generatedMode, 'automated');
+  assert.equal(isLikelyAutomatableDraft(dynamic, 'Verify world-writable directories. Run once for each local partition [PART]: find [PART] -xdev -type d -perm -0002 -gid +999 -print. If there is output, this is a finding.'), false);
+
+  const concrete = createAssistedAssessment(pack, {
+    platform: 'rhel',
+    title: 'SSH must be installed.',
+    checkText: 'Run rpm -q openssh-server and verify the package is installed. If the SSH package is not installed, this is a finding.'
+  });
+  assert.equal(isLikelyAutomatableDraft(concrete, 'Run rpm -q openssh-server and verify the package is installed. If the SSH package is not installed, this is a finding.'), true);
+});
 
 test('assisted registry draft is deterministic, annotated, and pinned-schema valid', () => {
   const result = createAssistedAssessment(pack, {
@@ -181,6 +243,32 @@ test('package-manager checks take precedence over generic Unix path matching', (
   const test = Object.values(result.document.assessment.tests)[0];
   assert.equal(test.capability, 'linux.rpminfo');
   assert.equal(test.object.package_name.equals, 'gpg-pubkey');
+});
+
+test('explicit HKEY_CURRENT_USER checks use every-profile windows.ntuser collection', () => {
+  const result = createAssistedAssessment(pack, {
+    title: 'A screen saver must be enabled on the system.',
+    platform: 'Windows Server 2012 R2',
+    checkText: [
+      'If the following registry value does not exist or is not configured as specified, this is a finding:',
+      '',
+      'Registry Hive: HKEY_CURRENT_USER',
+      'Registry Path: \\Software\\Policies\\Microsoft\\Windows\\Control Panel\\Desktop\\',
+      'Value Name: ScreenSaveActive',
+      'Type: REG_SZ',
+      'Value: 1'
+    ].join('\n')
+  });
+  assert.equal(result.generatedMode, 'automated');
+  assert.equal(result.confidence, 'high');
+  assert.equal(result.diagnostics.length, 0);
+  const test = Object.values(result.document.assessment.tests)[0];
+  assert.equal(test.capability, 'windows.ntuser');
+  assert.equal(test.object.include_default, false);
+  assert.equal(test.object.item_creation, 'every_ntuser');
+  assert.equal(test.object.key.equals, 'Software\\Policies\\Microsoft\\Windows\\Control Panel\\Desktop');
+  assert.equal(test.object.name.equals, 'ScreenSaveActive');
+  assert.equal(test.require.fields.value.equals, 1);
 });
 
 test('registry presence-only checks serialize a valid Item requirement', () => {
@@ -404,7 +492,7 @@ test('assisted benchmark family context selects native collectors for obscure re
 
 test('automation procedure cleanup removes converter OCIL wrapper boilerplate but preserves check content', async () => {
   const { cleanProcedureForAutomation } = await import('../dist/assisted-draft.js');
-  const source = `Manual alternative preserved from the original OCIL check. Follow the source procedure; this Assessment does not execute OCIL.\n\nComplete the source OCIL procedure and record the result.\n\nManual alternative preserved from the original OCIL check. Follow the source procedure; this Assessment does not execute OCIL.\n\nVerify the setting with:\n\n$ grep -i remember /etc/pam.d/common-password\n\nIf remember is less than 5, this is a finding.`;
+  const source = `Manual alternative preserved from the original OCIL check. Follow the source procedure; this Assessment does not execute OCIL.\n\nComplete the source OCIL procedure ocil:navy.navwar.niwcatlantic.scc.amzlx23os:questionnaire:6301.\n\nManual alternative preserved from the original OCIL check. Follow the source procedure; this Assessment does not execute OCIL.\n\nVerify the setting with:\n\n$ grep -i remember /etc/pam.d/common-password\n\nIf remember is less than 5, this is a finding.`;
   const cleaned = cleanProcedureForAutomation(source);
   assert.doesNotMatch(cleaned, /source OCIL|Manual alternative preserved/i);
   assert.match(cleaned, /grep -i remember/);
@@ -671,4 +759,92 @@ If the "X11UseLocalhost" keyword is set to "no", is missing, or is commented out
   const test = Object.values(result.document.assessment.tests)[0];
   assert.equal(test.capability, 'independent.textfilecontent');
   assert.deepEqual(test.require.fields.subexpression, { matches_regex: '^(yes)$' });
+});
+
+test('repeated registry blocks preserve every predicate and use per-profile NTUSER for HKCU', () => {
+  const result = createAssistedAssessment(pack, {
+    title: 'Windows Explorer preview settings must be disabled.',
+    checkText: `Registry Hive: HKEY_CURRENT_USER
+Registry Path: \\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer
+Value Name: NoPreviewPane
+Type: REG_DWORD
+Value: 1
+
+Registry Hive: HKEY_CURRENT_USER
+Registry Path: \\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer
+Value Name: NoReadingPane
+Type: REG_DWORD
+Value: 1`
+  });
+  assert.equal(result.generatedMode, 'automated');
+  assert.equal(result.diagnostics.length, 0);
+  assert.equal(Object.keys(result.document.assessment.tests).length, 2);
+  assert.equal(result.document.assessment.evaluate.and.length, 2);
+  for (const test of Object.values(result.document.assessment.tests)) {
+    assert.equal(test.capability, 'windows.ntuser');
+    assert.equal(test.object.include_default, false);
+    assert.equal(test.object.item_creation, 'every_ntuser');
+    assert.equal(test.require.fields.value.equals, 1);
+  }
+});
+
+test('likely analysis recognizes selectorless native policy capabilities and rejects unresolved NA branches', () => {
+  const audit = createAssistedAssessment(pack, {
+    title: 'Removable Storage failures must be audited.',
+    checkText: 'Use AuditPol /get /category:* and verify Object Access >> Removable Storage - Failure. If the system does not audit the following, this is a finding.'
+  });
+  assert.equal(audit.generatedMode, 'automated');
+  assert.equal(isLikelyAutomatableDraft(audit, 'Use AuditPol /get /category:* and verify Object Access >> Removable Storage - Failure.', pack), true);
+  const na = createAssistedAssessment(pack, {
+    title: 'Windows 2012 R2 setting',
+    checkText: 'This requirement is NA for Windows 2012. It is applicable to Windows 2012 R2. Registry Hive: HKEY_LOCAL_MACHINE\nRegistry Path: \\Software\\Policies\\Example\nValue Name: Setting\nType: REG_DWORD\nValue: 1'
+  });
+  assert.equal(na.generatedMode, 'automated');
+  assert.equal(isLikelyAutomatableDraft(na, 'This requirement is NA for Windows 2012. It is applicable to Windows 2012 R2. Registry Hive: HKEY_LOCAL_MACHINE\nRegistry Path: \\Software\\Policies\\Example\nValue Name: Setting\nType: REG_DWORD\nValue: 1', pack), false);
+});
+
+test('generic CIM account queries become bounded no-finding cmdlet Tests', () => {
+  const result = createAssistedAssessment(pack, {
+    title: 'Enabled local accounts must require passwords.',
+    checkText: 'Run Get-CimInstance -Class Win32_Useraccount -Filter "PasswordRequired=False and LocalAccount=True". If any enabled user accounts are returned, this is a finding.'
+  });
+  assert.equal(result.generatedMode, 'automated');
+  assert.equal(result.diagnostics.length, 0);
+  const test = Object.values(result.document.assessment.tests)[0];
+  assert.equal(test.capability, 'windows.cmdlet');
+  assert.equal(test.object.noun, 'CimInstance');
+  assert.equal(test.object.parameters.fields.class.equals, 'Win32_Useraccount');
+  assert.equal(test.object.parameters.fields.filter.equals, 'PasswordRequired=False and LocalAccount=True');
+  assert.equal(test.require.item_requirement.items_found, 'none');
+});
+
+test('multi-extension file searches keep each extension selector independent', () => {
+  const result = createAssistedAssessment(pack, {
+    title: 'Certificate installation files must be absent.',
+    checkText: 'Search all drives for *.p12 and *.pfx files. If any files with these extensions exist, this is a finding.'
+  });
+  const tests = Object.values(result.document.assessment.tests);
+  assert.equal(tests.length, 2);
+  assert.match(tests[0].object.filepath.matches_regex, /p12/);
+  assert.match(tests[1].object.filepath.matches_regex, /pfx/);
+});
+
+test('placeholder evidence output is not promoted to an automated policy check', () => {
+  const result = createAssistedAssessment(pack, {
+    title: 'An allowlisting policy must be enabled.',
+    checkText: 'Execute Get-AppLockerPolicy -Effective -XML > c:\\temp\\file.xml. Substitute an appropriate location and file name, then review the policy.'
+  });
+  assert.equal(result.generatedMode, 'manual');
+  assert.match(result.unresolved.join(' '), /placeholder|policy object|selector/i);
+});
+
+test('generic cmdlet parsing does not let an unbounded AD branch hide a concrete local query', () => {
+  const result = createAssistedAssessment(pack, {
+    title: 'Enabled local accounts must require passwords.',
+    checkText: `Domain Controllers: Get-ADUser -Filter * -Properties PasswordNotRequired | Where PasswordNotRequired -eq True.
+Member servers: Get-CimInstance -Class Win32_Useraccount -Filter "PasswordRequired=False and LocalAccount=True" | FT Name, PasswordRequired.`
+  });
+  const test = Object.values(result.document.assessment.tests)[0];
+  assert.equal(test.capability, 'windows.cmdlet');
+  assert.equal(test.object.noun, 'CimInstance');
 });

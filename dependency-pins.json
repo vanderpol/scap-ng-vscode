@@ -4,13 +4,13 @@
     {
       "name": "scap-ng",
       "repository": "https://github.com/vanderpol/scap-ng.git",
-      "commit": "d1ab0283e09369c2c734d3b8f93b65007441cf07",
+      "commit": "2d983fcbd7b2367d567ca8ccc689a378d08905e4",
       "required": true
     },
     {
       "name": "scap-ng-tools",
       "repository": "https://github.com/vanderpol/scap-ng-tools.git",
-      "commit": "12fdbad376a83a8a691bdb8509de36ede1480088",
+      "commit": "fc857c96bbb850168cc730e55d03e18d4ea895c7",
       "required": true
     },
     {
@@ -30,6 +30,27 @@
       "purpose": "offline editor metadata generation only"
     }
   ],
+  "content_release": {
+    "repository": "https://github.com/vanderpol/scap-ng-content",
+    "release": "scap-ng-content-0.1.0-20261208-metadata",
+    "release_url": "https://github.com/vanderpol/scap-ng-content/releases/tag/scap-ng-content-0.1.0-20261208-metadata",
+    "authoring_archive": {
+      "url": "https://github.com/vanderpol/scap-ng-content/releases/download/scap-ng-content-0.1.0-20261208-metadata/scap-ng-content-authoring-0.1.0-20261208-metadata.tar.zst",
+      "sha256": "f418ccdb91861aeecc09dbd99ffaee0e67969d8ba10c4aa1b696fe2db33ac300",
+      "bytes": 6755243
+    },
+    "checksums_url": "https://github.com/vanderpol/scap-ng-content/releases/download/scap-ng-content-0.1.0-20261208-metadata/checksums.txt",
+    "manifest": {
+      "url": "https://github.com/vanderpol/scap-ng-content/releases/download/scap-ng-content-0.1.0-20261208-metadata/full65-20261208-metadata-manifest.json",
+      "sha256": "eba9ccda867e393b41638a859a840c6d8a8b01e9eb8584a1ef9cc110d39f9d48",
+      "main_commit": "4e098b0feba66e5c57b263a961d5150bdb260ab2"
+    },
+    "tools_converter_commit": "6661194a9bbca7b4227f452777d8da302f800165",
+    "schema_commit": "2d983fcbd7b2367d567ca8ccc689a378d08905e4",
+    "source_commit": "543f06048a7a6b418649f45d8d3e9b6dc1d551b1",
+    "editor_input": "authoring_archive_only",
+    "proof_boundary": "metadata projection and authoring content; not RI execution, SCC equivalence, or native Windows qualification"
+  },
   "full_library": {
     "status": "not_yet_regenerated_for_0.4.1",
     "historical_only": "https://github.com/vanderpol/scap-ng-evidence/tree/main/runs/v04-library/2026-10-30-all65-normalized-review-ff69d46b3",
@@ -37,7 +58,7 @@
   },
   "candidate": {
     "status": "current-single-version-0.4.1",
-    "sourceCommit": "d1ab0283e09369c2c734d3b8f93b65007441cf07",
-    "toolsCommit": "12fdbad376a83a8a691bdb8509de36ede1480088"
+    "sourceCommit": "2d983fcbd7b2367d567ca8ccc689a378d08905e4",
+    "toolsCommit": "fc857c96bbb850168cc730e55d03e18d4ea895c7"
   }
 }

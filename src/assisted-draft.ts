@@ -23,6 +23,7 @@ export interface AssistedDraftResult {
   assumptions: string[];
   unresolved: string[];
   generatedMode: 'automated' | 'manual';
+  automationClass?: 'fully-automated' | 'organizational-input' | 'manual';
 }
 
 interface ConditionalBranch { label: string; object: Record<string, Json>; }
@@ -33,6 +34,7 @@ interface Candidate {
   objectComplete?: boolean;
   fields?: Record<string, Json>;
   testCandidates?: Array<{ title: string; object?: Record<string, Json>; fields?: Record<string, Json>; presenceOnly?: boolean; itemFound?: string }>;
+  inputs?: Record<string, Json>;
   conditionalBranches?: ConditionalBranch[];
   evaluate?: 'and' | 'or' | 'one' | 'xor';
   presenceOnly?: boolean;
@@ -74,7 +76,7 @@ export function cleanProcedureForAutomation(value: string | undefined): string {
   if (!text) return '';
   const boilerplate = [
     /^Manual alternative preserved from the original OCIL check\. Follow the source procedure; this Assessment does not execute OCIL\.?$/i,
-    /^Complete the source OCIL procedure and record the result\.?$/i
+    /^Complete the source OCIL procedure(?:\s+ocil:[^\n]+)?(?:\s+and record the result)?\.?$/i
   ];
   const paragraphs = text.split(/\n\s*\n/).map(paragraph => paragraph.trim()).filter(Boolean);
   const kept = paragraphs.filter(paragraph => !boilerplate.some(pattern => pattern.test(paragraph)));
@@ -177,6 +179,41 @@ function labeledRegistryValues(text: string, label: string): string[] {
   return [...text.matchAll(new RegExp(`(?:^|\\r?\\n)\\s*${escaped}\\s*:\\s*([^\\r\\n]*)`, 'gim'))]
     .map(match => match[1].trim().replace(/[.,;:]+$/, '').trim()).filter(Boolean);
 }
+
+interface LabeledRegistryEntry {
+  hive?: string;
+  path?: string;
+  name?: string;
+  type?: string;
+  value?: string;
+}
+
+/** Parse repeated labeled registry blocks without collapsing their fields.
+ * Converted OCIL procedures commonly repeat Hive/Path/Name blocks (for
+ * example, two per-user values). Treating those as one path plus one name
+ * silently loses an objective predicate and can turn an AND requirement into
+ * an unresolved alternative. This parser is deliberately label-based and
+ * does not infer registry locations from Rule IDs or titles.
+ */
+function labeledRegistryEntries(text: string): LabeledRegistryEntry[] {
+  const starts = [...text.matchAll(/(?:^|\n)\s*Registry\s+Hive\s*:?/gim)].map(match => match.index ?? 0);
+  if (!starts.length) return [];
+  return starts.map((start, index) => {
+    const block = text.slice(start, starts[index + 1] ?? text.length);
+    const value = (label: string): string | undefined => {
+      const labelPattern = label === 'Value' ? 'Value(?!\\s+Name\\b)' : label;
+      const match = block.match(new RegExp(`(?:^|\\n)\\s*${labelPattern}\\s*:?\\s*([^\\r\\n]*)`, 'i'));
+      return match?.[1]?.trim().replace(/[.,;:]+$/, '').trim() || undefined;
+    };
+    return {
+      hive: value('Registry Hive'),
+      path: value('Registry Path'),
+      name: value('Value Name'),
+      type: value('Value Type') ?? value('Type'),
+      value: value('Value')
+    };
+  }).filter(entry => entry.path || entry.name);
+}
 function normalizeRegistryPath(value: string): string {
   return value.replace(/\s+\([^\r\n)]*\)\s*$/, '').trim().replace(/^\\+|\\+$/g, '');
 }
@@ -187,9 +224,78 @@ function registryScalar(value: string): Json {
   if (/^(true|false)\b/i.test(raw)) return raw.toLowerCase().startsWith('true');
   return raw;
 }
+
+function concreteRegistryValue(value: string | undefined): boolean {
+  if (!value) return false;
+  if (/\b(?:see|below|option|site[- ]defined|manual|documented|equivalent|organization|approved)\b/i.test(value)) return false;
+  return value.length <= 120;
+}
+function registryFieldsFor(text: string, entry: LabeledRegistryEntry): Record<string, Json> {
+  const fields: Record<string, Json> = {};
+  const expected = concreteRegistryValue(entry.value) ? entry.value : undefined;
+  if (expected !== undefined) {
+    const parsed = registryScalar(expected);
+    const minimum = /(?:or\s+(?:greater|higher|more)|at\s+least|minimum)/i.test(expected) || /\b(?:or\s+(?:greater|higher|more)|at\s+least|minimum)\b/i.test(text);
+    fields.value = { [minimum ? 'greater_than_or_equal' : 'equals']: parsed };
+    const type = entry.type?.toUpperCase();
+    if (type === 'REG_DWORD' || type === 'REG_DWORD_LITTLE_ENDIAN') fields.type = { equals: 'dword' };
+    else if (type === 'REG_QWORD' || type === 'REG_QWORD_LITTLE_ENDIAN') fields.type = { equals: 'qword' };
+    else if (type === 'REG_MULTI_SZ') fields.type = { equals: 'multi_string' };
+    else if (type === 'REG_EXPAND_SZ') fields.type = { equals: 'expand_string' };
+    else if (type === 'REG_SZ') fields.type = { equals: 'string' };
+    else if (typeof parsed === 'number') fields.type = { equals: Number.isInteger(parsed) ? 'dword' : 'string' };
+  } else if (entry.type?.toUpperCase() === 'REG_DWORD' || entry.type?.toUpperCase() === 'REG_DWORD_LITTLE_ENDIAN') {
+    // Preserve a known datatype even when the source deliberately leaves the
+    // acceptable value organization-defined; the value predicate still needs
+    // an explicit input or human decision and is never guessed here.
+    fields.type = { equals: 'dword' };
+  }
+  return fields;
+}
+function repeatedRegistryBlockCandidate(text: string, blocks: LabeledRegistryEntry[]): Candidate | undefined {
+  if (blocks.length < 2 || blocks.some(block => !block.path || !block.name)) return undefined;
+  const selected = blocks.map(block => ({ ...block, selectedHive: hive(block.hive ?? '') }));
+  if (selected.some(block => !block.selectedHive)) return undefined;
+  const capability = selected[0].selectedHive === 'current_user' ? 'windows.ntuser' : 'windows.registry';
+  if (selected.some(block => (block.selectedHive === 'current_user') !== (selected[0].selectedHive === 'current_user'))) return undefined;
+  const objectFor = (block: typeof selected[number]): Record<string, Json> => {
+    const key = normalizeRegistryPath(block.path!).replace(/^\\+|\\+$/g, '');
+    return block.selectedHive === 'current_user'
+      ? { include_default: false, item_creation: 'every_ntuser', key: { equals: key }, name: { equals: block.name! } }
+      : { hive: { equals: block.selectedHive! }, key: { equals: key }, name: { equals: block.name! } };
+  };
+  const testCandidates = selected.map(block => ({
+    title: `Registry setting ${block.name}`,
+    object: objectFor(block),
+    fields: Object.keys(registryFieldsFor(text, block)).length ? registryFieldsFor(text, block) : undefined,
+    presenceOnly: !Object.keys(registryFieldsFor(text, block)).length,
+    itemFound: 'one_or_more'
+  }));
+  const sameName = new Set(selected.map(block => block.name)).size === 1;
+  const sameKey = new Set(selected.map(block => normalizeRegistryPath(block.path!))).size === 1;
+  if (sameName && !sameKey) {
+    const branches = selected.map((block, index) => ({ label: `registry path ${index + 1}`, object: objectFor(block) }));
+    return {
+      capability, object: objectFor(selected[0]), fields: testCandidates[0].fields,
+      testCandidates, conditionalBranches: branches,
+      confidence: testCandidates.every(test => test.fields) ? 'medium' : 'low',
+      assumptions: ['Parsed repeated labeled registry blocks as distinct source alternatives.', 'Each alternative requires an explicit applicability condition; no operating-system version was inferred from the path text.'],
+      conditionalElseReason: 'Select or create the applicable registry-path Assessment before relying on this draft.'
+    };
+  }
+  const unresolvedText = selected.some(block => !Object.keys(registryFieldsFor(text, block)).length) && /site[- ]defined|manual review|organization(?:al)?/i.test(text);
+  return {
+    capability, object: objectFor(selected[0]), fields: testCandidates[0].fields,
+    testCandidates, evaluate: 'and', confidence: testCandidates.every(test => test.fields) ? 'high' : 'medium',
+    manualOnlyReason: unresolvedText ? 'The procedure leaves at least one registry value organization-defined or explicitly requires manual review; a guessed value would not preserve the source predicate.' : undefined,
+    assumptions: ['Parsed each repeated labeled registry block as an independent Test and preserved all listed values.', ...(testCandidates.every(test => test.fields) ? [] : ['At least one registry block has no concrete expected value; review or bind that predicate before use.'])]
+  };
+}
 function registryCandidate(text: string): Candidate | undefined {
   const upper = text.toUpperCase();
   if (!/(REGISTRY|REGEDIT|HKEY_|HKLM|HKCU|HKU|HKCC)/.test(upper)) return undefined;
+  const repeatedBlocks = repeatedRegistryBlockCandidate(text, labeledRegistryEntries(text));
+  if (repeatedBlocks) return repeatedBlocks;
   const labeledHive = labeledRegistryValue(text, 'Registry Hive');
   const labeledPaths = labeledRegistryValues(text, 'Registry Path');
   const labeledName = labeledRegistryValue(text, 'Value Name');
@@ -220,7 +326,9 @@ function registryCandidate(text: string): Candidate | undefined {
     return parts.join('\\');
   });
   const valueMatch = text.match(/(?:set|configured|defined|must be|equals?)\b[^.\n]{0,240}?(?:to|as|at|of)\s+["'`]?(-?\d+(?:\.\d+)?|enabled|disabled|true|false|yes|no|on|off)["'`]?/i) ?? text.match(/(?:must be|equals?)\s+["'`]?(-?\d+(?:\.\d+)?|enabled|disabled|true|false|yes|no|on|off)["'`]?/i);
-  const expected = labeledValue || compactValue || valueMatch?.[1];
+  const labeledExpected = labeledValue ?? compactValue;
+  const multilineExpected = /(?:^|\n)\s*Value\s*:\s*See\s+message\s+text\s+below\s*\n+([\s\S]+)$/i.exec(text)?.[1]?.trim();
+  const expected = multilineExpected || (labeledExpected !== undefined ? (concreteRegistryValue(labeledExpected) ? labeledExpected : undefined) : valueMatch?.[1]);
   const fields: Record<string, Json> = {};
   if (expected !== undefined) {
     const parsed = registryScalar(expected);
@@ -234,7 +342,16 @@ function registryCandidate(text: string): Candidate | undefined {
     else if (type === 'REG_SZ') fields.type = { equals: 'string' };
     else if (typeof parsed === 'number') fields.type = { equals: Number.isInteger(parsed) ? 'dword' : 'string' };
   }
-  const objectFor = (key: string): Record<string, Json> => ({ hive: { equals: selectedHive }, key: { equals: key }, name: { equals: name } });
+  // HKEY_CURRENT_USER is backed by per-profile NTUSER.DAT hives. The
+  // single-user registry collector only observes the currently logged-in
+  // profile, so never use it for an explicit HKCU source. Use the native
+  // windows.ntuser collector and acquire every logged-in profile; the Default
+  // profile is excluded unless the source explicitly asks for it.
+  const perUserHive = selectedHive === 'current_user';
+  const capability = perUserHive ? 'windows.ntuser' : 'windows.registry';
+  const objectFor = (key: string): Record<string, Json> => perUserHive
+    ? { include_default: false, item_creation: 'every_ntuser', key: { equals: key }, name: { equals: name } }
+    : { hive: { equals: selectedHive }, key: { equals: key }, name: { equals: name } };
   const labeled = Boolean(labeledHive && labeledPaths.length && labeledName);
   const alternatePaths = keys.length > 1;
   const conditionalBranches = alternatePaths ? keys.map((key, index) => ({
@@ -248,8 +365,9 @@ function registryCandidate(text: string): Candidate | undefined {
     ...(keys.some(key => /\[[^\]]+\]/.test(key)) ? ['A registry path contains a placeholder such as [guid]; confirm how the target expands it before use.'] : []),
     ...(fields.value ? [minimumFieldAssumption(fields.value)] : ['No unambiguous expected registry value was found; the generated Test is presence-only.'])
   ];
-  const confidence: AssistedConfidence = fields.value && labeled && !alternatePaths && !keys.some(key => /\[[^\]]+\]/.test(key)) ? 'high' : 'medium';
-  return { capability: 'windows.registry', object: objectFor(keys[0]), testCandidates, conditionalBranches, fields: Object.keys(fields).length ? fields : undefined, presenceOnly: !fields.value, confidence, assumptions };
+  const confidence: AssistedConfidence = fields.value && labeled && !alternatePaths && !keys.some(key => /\[[^\]]+\]/.test(key)) ? (multilineExpected ? 'medium' : 'high') : 'medium';
+  const nonConcreteExpectation = labeledExpected !== undefined && !concreteRegistryValue(labeledExpected);
+  return { capability, object: objectFor(keys[0]), testCandidates, conditionalBranches, fields: Object.keys(fields).length ? fields : undefined, presenceOnly: !fields.value, confidence, manualOnlyReason: nonConcreteExpectation && /site[- ]defined|manual review|organization(?:al)?/i.test(text) ? 'The registry procedure names an organization-defined or explicitly manual value; a placeholder string cannot be turned into a safe automated predicate.' : undefined, assumptions };
 }
 function minimumFieldAssumption(value: Json): string {
   const predicate = value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, Json> : {};
@@ -372,7 +490,7 @@ function windowsSemanticCandidate(text: string): Candidate | undefined {
   if (/(?:networked systems.*OpenSSH|OpenSSH.*(?:installed|implement))/i.test(signal)) return { capability: 'windows.service', object: {}, presenceOnly: true, confidence: 'low', assumptions: ['Recognized a Windows OpenSSH service requirement.', 'The exact service state and applicability exception still require author review.'] };
   if (/(?:virtualization-based security|Secure Boot with DMA Protection|Win32_DeviceGuard)/i.test(text)) return { capability: 'windows.cmdlet', object: {}, presenceOnly: true, confidence: 'low', assumptions: ['Recognized a Windows DeviceGuard/VBS requirement.', 'The exact DeviceGuard properties and accepted values still require author review.'] };
   if (/(?:permissions|access control).*(?:directory|drive|Program Files|SYSVOL)/i.test(text)) return { capability: 'independent.shellcommand', object: {}, presenceOnly: true, confidence: 'low', assumptions: ['Recognized a Windows filesystem access-control check.', 'The exact path, trustee and rights predicates still require author review.'] };
-  if (/(?:OpenSSH|sshd_config)/i.test(text)) {
+  if (/(?:OpenSSH|sshd_config)/i.test(text) && /(?:configuration|directive|daemon|authentication|host key|environment|root|password|allow|permit)/i.test(text)) {
     if (/(?:private|public) host key|configuration file.*minimum|permissions?/i.test(text)) return { capability: 'windows.fileeffectiverights', object: {}, presenceOnly: true, confidence: 'low', assumptions: ['Recognized an OpenSSH file-permissions check.', 'The exact path, rights and key-file set still require author review.'] };
     return { capability: 'independent.textfilecontent', object: {}, presenceOnly: true, confidence: 'low', assumptions: ['Recognized an OpenSSH configuration check.', 'The exact directive, value and configuration path still require author review.'] };
   }
@@ -388,16 +506,37 @@ function windowsSemanticCandidate(text: string): Candidate | undefined {
 }
 
 function windowsCmdletCandidate(text: string): Candidate | undefined {
-  const command = text.match(/\bGet-ADUser\b[^\n]*/i)?.[0];
+  const adCommand = text.match(/\bGet-ADUser\b[^\n]*/i)?.[0];
+  const cimCommand = text.match(/\bGet-CimInstance\b[^\n]*/i)?.[0] ?? text.match(/\bGet-WmiObject\b[^\n]*/i)?.[0];
+  const filterPattern = /-Filter\s+(?:'([^']*)'|"([^"]*)"|\{([^}]*)\})/i;
+  // A procedure can include both a domain-controller command and a local
+  // account command. Select the first command with a complete, parseable
+  // predicate instead of letting an unbounded `-Filter *` hide the concrete
+  // CIM query that follows.
+  const command = adCommand && filterPattern.test(adCommand) ? adCommand : cimCommand && filterPattern.test(cimCommand) ? cimCommand : adCommand;
   if (!command) return undefined;
-  const filter = command.match(/-Filter\s+\{([^}]*)\}/i)?.[1]?.trim();
-  if (!filter) return undefined;
+  const filter = command.match(filterPattern);
+  const filterValue = filter?.[1] ?? filter?.[2] ?? filter?.[3];
+  if (!filterValue) return undefined;
+  const isCim = Boolean(cimCommand);
+  const noun = isCim ? (command.match(/-Class\s+([A-Za-z0-9_]+)/i)?.[1] ? 'CimInstance' : 'WmiObject') : 'ADUser';
+  const moduleName = isCim ? (noun === 'CimInstance' ? 'CimCmdlets' : 'Microsoft.PowerShell.Management') : 'ActiveDirectory';
+  const className = command.match(/-Class\s+([A-Za-z0-9_]+)/i)?.[1];
   const object: Record<string, Json> = {
-    module_name: 'ActiveDirectory', module_id: null, module_version: null, verb: 'Get', noun: 'ADUser',
-    parameters: { fields: { filter: { equals: filter, selection_match: 'every' } } },
+    module_name: moduleName, module_id: null, module_version: null, verb: 'Get', noun,
+    parameters: { fields: {
+      ...(isCim && className ? { class: { equals: className, selection_match: 'every' } } : {}),
+      filter: { equals: filterValue.trim(), selection_match: 'every' }
+    } },
     select: { fields: { first: { equals: '100', selection_match: 'every' } } }
   };
-  return { capability: 'windows.cmdlet', object, presenceOnly: true, itemFound: 'none', confidence: 'high', assumptions: ['Inferred the native ActiveDirectory Get-ADUser query from the pasted PowerShell check.', 'The generated Test expects no noncompliant accounts; confirm the filter and exception scope.'] };
+  return {
+    capability: 'windows.cmdlet', object, presenceOnly: true, itemFound: 'none', confidence: 'high',
+    assumptions: [
+      `Inferred the native ${isCim ? `${noun} ${className ?? 'class'}` : 'ActiveDirectory Get-ADUser'} query from the pasted PowerShell check.`,
+      'The generated Test expects no returned noncompliant accounts; confirm domain/local-account and exception scope.'
+    ]
+  };
 }
 
 function windowsWmiCandidate(text: string): Candidate | undefined {
@@ -428,12 +567,13 @@ function windowsCertificateFileCandidate(text: string): Candidate | undefined {
   const negative = /(?:must have|must be|should be)\s+(?:removed|absent)|(?:any|no)\s+files?\s+with/i.test(text);
   const tests = extensions.map(extension => ({ title: `Certificate files *.${extension} ${negative ? 'are absent' : 'are present'}`, object: { filepath: { matches_regex: `.*\\.${extension}$` } }, itemFound: negative ? 'none' : 'one_or_more' }));
   const first = tests[0];
-  return { capability: 'windows.file', object: first.object, testCandidates: tests.map(test => ({ title: test.title, presenceOnly: true, itemFound: test.itemFound })), evaluate: tests.length > 1 ? 'and' : undefined, presenceOnly: true, itemFound: first.itemFound, confidence: 'high', assumptions: [`Inferred a Windows certificate file search for ${extensions.map(value => `*.${value}`).join(' and ')}.`, ...(negative ? ['Inferred that matching certificate files must be absent.'] : [])] };
+  return { capability: 'windows.file', object: first.object, testCandidates: tests.map(test => ({ title: test.title, object: test.object, presenceOnly: true, itemFound: test.itemFound })), evaluate: tests.length > 1 ? 'and' : undefined, presenceOnly: true, itemFound: first.itemFound, confidence: 'high', assumptions: [`Inferred a Windows certificate file search for ${extensions.map(value => `*.${value}`).join(' and ')}.`, ...(negative ? ['Inferred that matching certificate files must be absent.'] : [])] };
 }
 
 function windowsFileCandidate(text: string): Candidate | undefined {
   const path = text.match(/\b[A-Za-z]:\\(?:[^\s"'<>|]+\\?)+/i)?.[0]?.replace(/[),.;:]+$/, '');
   if (!path || /c:\\path\\filename\.txt/i.test(path) || !/(?:Windows|NTFS|icacls|file permissions?|ACL|directory|file\s+(?:exist|present|removed|permissions?))/i.test(text)) return undefined;
+  if (/\[[^\]]+\]|(?:substituting|location and file name).{0,100}\bfile\.xml\b/i.test(text)) return { capability: 'windows.file', object: { filepath: { equals: path } }, presenceOnly: true, confidence: 'low', manualOnlyReason: 'The procedure uses a placeholder evidence-output path rather than naming the policy object or predicate to evaluate; collecting that temporary file would not automate the requirement.', assumptions: ['Detected a command output file placeholder in the procedure.', 'The generated Assessment must not treat a reviewer-selected evidence filename as the compliance object.'] };
   return { capability: 'windows.file', object: { filepath: { equals: path } }, presenceOnly: true, confidence: /\bicacls\b/i.test(text) ? 'high' : 'medium', assumptions: [`Inferred a Windows file Object from the path '${path}'.`, 'The expected Windows file state/permissions still needs author review; this draft checks Item presence only.'] };
 }
 function linuxPartitionCandidate(text: string): Candidate | undefined {
@@ -470,7 +610,10 @@ function selinuxCandidate(text: string): Candidate | undefined {
 }
 
 function sshdCandidate(text: string): Candidate | undefined {
-  if (!/(?:sshd_config|\bsshd\s+-[Tt]|OpenSSH)/i.test(text)) return undefined;
+  // Do not treat an `openssh-server` package check as an sshd directive check.
+  // Package requirements often contain the token OpenSSH but provide no
+  // configuration selector or directive to parse.
+  if (!/(?:sshd_config|\bsshd\s+-[Tt]|\b(?:SSH|OpenSSH)\b[^.\n]{0,100}(?:configuration|directive|daemon|authentication|host key|environment|root|password|allow|permit))/i.test(text)) return undefined;
   if (isLinuxFamilyText(text) && !/(?:sshd_config|sshd\s+-[Tt]|SSH.*(?:configuration|directive|daemon|authentication|host key|environment|root|password|allow|permit))/i.test(text)) return undefined;
   if (isLinuxFamilyText(text)) return { capability: 'independent.textfilecontent', object: {}, presenceOnly: true, confidence: 'low', assumptions: ['Recognized a Linux SSH configuration requirement from the pasted procedure.', 'Confirm the exact sshd directive, configuration path, and expected value.'] };
   const path = text.match(/\/(?:etc|usr\/local\/etc)\/ssh\/sshd_config(?:\.[A-Za-z0-9_.-]+)?/i)?.[0] ?? '/etc/ssh/sshd_config';
@@ -744,7 +887,7 @@ function ubuntuSemanticCandidate(text: string, platform?: string): Candidate | u
   if (!aptConfig && (packageMatch || /\b(?:package|apt|dpkg)\b/i.test(signal) && /\b(?:installed|present|removed|absent)\b/i.test(signal))) {
     const packageName = packageMatch?.[1];
     const object: Record<string, Json> = packageName ? { name: { equals: packageName } } : {};
-    const absent = /\b(?:not|must\s+not|removed|absent)\b[^.\n]{0,45}\b(?:installed|present|package)\b|\b(?:installed|present)\b[^.\n]{0,45}\b(?:not|must\s+not)\b/i.test(signal);
+    const absent = packageMustBeAbsent(signal);
     return { capability: 'linux.dpkginfo', object, presenceOnly: true, itemFound: absent ? 'none' : 'one_or_more', confidence: packageName ? 'medium' : 'low', assumptions: [
       'Used the Ubuntu benchmark context to map package state wording to linux.dpkginfo.',
       ...(packageName ? [`Inferred the Debian package name '${packageName}'.`] : ['The package name was not unambiguous; fill in the exact package selector.']),
@@ -894,14 +1037,22 @@ function solarisSemanticCandidate(text: string, platform?: string): Candidate | 
   return undefined;
 }
 
+/** Infer the required package state from the finding condition, not merely
+ * from the word "not" anywhere in a long procedure.  In particular,
+ * "If the package is not installed, this is a finding" requires presence;
+ * it must not be inverted into an absence Test. */
+function packageMustBeAbsent(text: string): boolean {
+  return /(?:must|should)\s+not\s+(?:be\s+)?(?:installed|present)|(?:must|should)\s+be\s+(?:absent|removed)|\b(?:not have|does not have|do not have)\b[^.\n]{0,80}\b(?:package|installed|present)|\b(?:removed|absent)\b[^.\n]{0,50}\b(?:package|installed|present)/i.test(text)
+    && !/if\s+(?:the\s+)?[^.\n]{0,100}\bnot\s+(?:be\s+)?installed\b[^.\n]{0,80}\b(?:finding|fail)/i.test(text);
+}
 function packageCandidate(text: string): Candidate | undefined {
   const packageName = text.match(/(?:dnf|yum)\s+(?:list|info)\s+(?:--installed|installed)\s+([A-Za-z0-9_.*+:-]+)/i)?.[1]
     ?? text.match(/(?:rpm\s+-q|dpkg\s+-[sl])\s+([A-Za-z0-9_.+:-]+)/i)?.[1]
     ?? text.match(/\b(?:the\s+)?([A-Za-z0-9_.+:-]+)\s+package\s+(?:is\s+)?(?:installed|present|removed)/i)?.[1];
   if (!packageName || !/(?:package|rpm|dpkg|dnf|apt)/i.test(text)) return undefined;
   const deb = /\bdpkg\b|\bapt(?:-get)?\b/i.test(text) && !/\brpm\b|\bdnf\b|\byum\b/i.test(text);
-  const absent = /(?:must\s+not|not\s+(?:be\s+)?(?:installed|present)|removed|no matching)/i.test(text);
-  return { capability: deb ? 'linux.dpkginfo' : 'linux.rpminfo', object: { [deb ? 'name' : 'package_name']: { equals: packageName }, ...(deb ? {} : { include_file_paths: false }) }, presenceOnly: true, itemFound: absent ? 'none' : 'one_or_more', confidence: 'high', assumptions: [`Inferred a ${deb ? 'Debian package' : 'Linux RPM package'} Object from the package-manager command and package name.`, absent ? 'Inferred that the package must be absent.' : 'The generated Test checks package presence; version/state requirements still need review.'] };
+  const absent = packageMustBeAbsent(text);
+  return { capability: deb ? 'linux.dpkginfo' : 'linux.rpminfo', object: { [deb ? 'name' : 'package_name']: { equals: packageName }, ...(deb ? {} : { include_file_paths: false }) }, presenceOnly: true, itemFound: absent ? 'none' : 'one_or_more', confidence: 'high', assumptions: [`Inferred a ${deb ? 'Debian package' : 'Linux RPM package'} Object from the package-manager command and package name.`, absent ? 'Inferred that the package must be absent.' : 'Inferred that the package must be installed; a missing package will fail the Test.'] };
 }
 function policyCandidate(text: string, platform?: string): Candidate | undefined {
   if (isLinuxFamilyText(`${platform ?? ''}\n${text}`) && !/(?:Windows|Win32|Local Security Policy|Domain Policy)/i.test(text)) return undefined;
@@ -991,6 +1142,38 @@ function sshBannerCandidate(text: string): Candidate | undefined {
     review: [
       'The generated regex preserves the supplied banner text but does not prove that the running SSHD uses this file through includes or an alternate -f configuration.',
       'Confirm the banner standard, exact line endings, and whether the file may contain a final newline or approved whitespace variation.'
+    ]
+  };
+}
+
+function chronyTimeSourceCandidate(text: string): Candidate | undefined {
+  if (!/\bchrony\b/i.test(text) || !/\bmaxpoll\b/i.test(text) || !/(?:USNO|DoW|authoritative time source|time source)/i.test(text) || !/\/etc\/chrony\.conf\b/i.test(text)) return undefined;
+  const activeServerPattern = String.raw`^\s*[Ss][Ee][Rr][Vv][Ee][Rr]\s+\S+(?:\s+[^#]*)?(?:#.*)?$`;
+  const authoritativePattern = String.raw`^\s*[Ss][Ee][Rr][Vv][Ee][Rr]\s+(\S+)(?:\s+[^#]*)?(?:#.*)?$`;
+  const maxpollPattern = String.raw`^\s*[Ss][Ee][Rr][Vv][Ee][Rr]\s+\S+(?:\s+[^#\s]+)*\s+[Mm][Aa][Xx][Pp][Oo][Ll][Ll]\s+(?:0|[1-9]|1[0-6])(?:\s+[^#\s]+)*(?:\s+#.*)?\s*$`;
+  const object = { full_path: { equals: '/etc/chrony.conf' }, pattern: { matches_regex: activeServerPattern }, instance: { greater_than_or_equal: 1 } } as Record<string, Json>;
+  return {
+    capability: 'independent.textfilecontent',
+    object,
+    testCandidates: [
+      { title: 'Every active chrony server directive specifies maxpoll no greater than 16', fields: { text: { matches_regex: maxpollPattern } } },
+      { title: 'Every active chrony server directive uses an authorized USNO or DoW time source', object: { full_path: { equals: '/etc/chrony.conf' }, pattern: { matches_regex: authoritativePattern }, instance: { greater_than_or_equal: 1 } }, fields: { subexpression: { equals: { input: 'authorized-time-server-input' }, value_match: 'one_or_more' } } }
+    ],
+    inputs: {
+      'authorized-time-server-input': {
+        datatype: 'string', cardinality: 'one_or_more', required: true,
+        description: 'Organization-approved authoritative USNO or appropriate DoW time-source hostname or address.'
+      }
+    },
+    evaluate: 'and',
+    confidence: 'high',
+    assumptions: [
+      'Recognized the two objective chrony checks: active server directives must specify maxpoll 0 through 16 and must use an organization-authorized USNO or DoW time source.',
+      'The organization supplies authorized-time-server-input at assessment binding time; no concrete address is hard-coded.'
+    ],
+    review: [
+      'Confirm the runtime textfilecontent collector captures every active server directive and compares the captured server token to the organizational input.',
+      'Confirm chrony-specific handling of duplicate server directives and inline comments before relying on runtime results.'
     ]
   };
 }
@@ -1414,13 +1597,103 @@ function annotation(pack: MetadataPack, input: AssistedDraftInput, confidence: A
   return lines.join('\n');
 }
 
+
+function hasOutcome(value: unknown, key: 'not_applicable' | 'not_evaluated'): boolean {
+  if (!value || typeof value !== 'object') return false;
+  if (Object.hasOwn(value, key)) return true;
+  return Object.values(value as Record<string, unknown>).some(child => hasOutcome(child, key));
+}
+function hasDynamicPopulation(text: string): boolean {
+  return /(?:\[[A-Z][A-Z0-9 _-]{1,40}\]|(?:^|\s)(?:[A-Za-z]:\\|\/(?:etc|var|usr|opt|home|root|tmp|dev|boot|srv|bin|sbin)(?:\/|\b))[^\s]*\*[^\s]*|conf\.d|for each|each applicable|all local interactive|all files? and director|all files? contained|every file|per-user|whose\s+owner|of which\s+the\s+(?:user|owner)|is a member of)/i.test(text);
+}
+function hasAlternativeNotification(text: string): boolean {
+  return /\b(?:email|mail)\b[\s\S]{0,220}\b(?:and\/or|or)\b[\s\S]{0,220}\b(?:monitoring system trap|trap|local (?:computer )?console|hardware indication|lights?)\b/i.test(text)
+    || /\b(?:monitoring system trap|local (?:computer )?console|hardware indication|lights?)\b[\s\S]{0,220}\b(?:and\/or|or)\b[\s\S]{0,220}\b(?:email|mail)\b/i.test(text);
+}
+function hasConditionalApplicability(text: string): boolean {
+  // A finding condition such as "if the package is not installed, this is a
+  // finding" is not an applicability branch. Require explicit N/A language
+  // or a conditional state that actually leads to N/A.
+  return /not applicable|\bn\/?a\b|\bNA\b/i.test(text)
+    || /if\s+(?:the\s+)?[^.\n]{0,180}\b(?:not installed|not configured|inactive|not being used|not being utilized|absent)\b[^.\n]{0,100}\b(?:not applicable|n\/a)\b/i.test(text);
+}
+function hasConcretePredicateCue(text: string): boolean {
+  return /(?:must be|should be|set to|configured to|equals?|value\s*[:=]|mode\s+0?[0-7]{3,4}|owner(?:ship)?|group[- ]owned|active|inactive|enabled|disabled|at least|at most|no more than|or less|greater than|less than|finding)/i.test(text);
+}
+function hasComparisonOrExplicitAbsence(test: any): boolean {
+  const require = test?.require;
+  if (!require || typeof require !== 'object') return false;
+  if (require.fields && Object.keys(require.fields).length > 0) return true;
+  const found = require.item_requirement?.items_found;
+  return found === 'none' || found === 'one_or_more' || found === 'exactly_one';
+}
+export function likelyAutomationReviewReasons(result: AssistedDraftResult, checkText: string, pack?: MetadataPack): string[] {
+  const reasons: string[] = [];
+  if (result.generatedMode !== 'automated' || result.diagnostics.length > 0) reasons.push('The offline draft is not a clean automated candidate.');
+  if (result.confidence === 'low') reasons.push('The offline draft has low confidence.');
+  if (hasAlternativeNotification(checkText)) reasons.push('The source permits multiple notification channels and requires a human policy choice before a complete automated candidate can be advertised.');
+  const value: any = result.document;
+  const assessment = value?.assessment;
+  const tests = Object.values(assessment?.tests ?? {}) as any[];
+  if (!tests.length) reasons.push('The draft contains no Tests.');
+  if (tests.some(test => {
+    if (!test?.object || typeof test.object !== 'object' || Array.isArray(test.object) || Object.keys(test.object).length > 0) return false;
+    // Some native capabilities intentionally have no Object selectors (for
+    // example policy tables and command collectors). When the pinned schema
+    // says no selector branch is required, an empty Object is complete rather
+    // than a selectorless placeholder.
+    if (pack) {
+      try { if (new GuidedCatalog(pack).objectRequirements(String(test.capability ?? '')).length === 0) return false; } catch { /* retain the conservative gate */ }
+    }
+    return true;
+  })) reasons.push('At least one Test has no concrete Object selector.');
+  if (tests.some(test => !hasComparisonOrExplicitAbsence(test))) reasons.push('At least one Test has no explicit predicate or presence/absence requirement.');
+  if (hasConditionalApplicability(checkText) || hasOutcome(assessment?.evaluate, 'not_evaluated')) {
+    if (!hasOutcome(assessment?.evaluate, 'not_applicable')) reasons.push('The procedure contains an applicability branch without an explicit not_applicable outcome.');
+    if (hasOutcome(assessment?.evaluate, 'not_evaluated')) reasons.push('The draft leaves an applicability branch not_evaluated instead of resolving it as a technical gate or Not Applicable result.');
+  }
+  if (hasDynamicPopulation(checkText)) {
+    const serialized = JSON.stringify(value);
+    if (!/(?:file_traversal|foreach|for_each|set_expression|variable|\[[A-Z][A-Z0-9 _-]{1,40}\]|\/[^\s\"]*\*[^\s\"]*)/i.test(serialized)) reasons.push('The source names a dynamic path/population that the draft does not preserve.');
+    if (/(?:for each|each applicable|per-user|whose\s+owner|of which\s+the\s+(?:user|owner)|is a member of)/i.test(checkText) && tests.length < 2 && !/(?:foreach|for_each|set_expression|variable)/i.test(serialized)) reasons.push('The source requires a relationship across a population that the draft does not encode.');
+  }
+  // A broad text-file collection with no field predicate is not a likely
+  // candidate when the prose clearly specifies a value. Presence-only files
+  // (for example /etc/passwd) remain eligible.
+  if (hasConcretePredicateCue(checkText) && tests.some(test => /^independent\.textfilecontent$/i.test(String(test?.capability)) && Object.keys(test?.require?.fields ?? {}).length === 0 && !/package|file\s+(?:is\s+)?(?:present|exists)|must\s+be\s+installed/i.test(checkText))) reasons.push('The procedure contains a value/state predicate but the text-file Test has no field predicate.');
+  if (/(?:permission|ACL|access|read(?:\s+and)?\s+execute|Full Control)/i.test(checkText) && tests.some(test => test?.capability === 'windows.file' && Object.keys(test?.require?.fields ?? {}).length === 0)) reasons.push('The procedure specifies Windows file permissions or ACLs, but the draft only checks path presence.');
+  // Shell output must either be filtered by the command/object or be an
+  // explicit no-output test. Merely collecting `systemctl status`, `cat`, or
+  // `ls` output is not automation of the requirement.
+  if (tests.some(test => test?.capability === 'independent.shellcommand' && test?.require?.item_requirement?.items_found === 'one_or_more' && !test?.object?.pattern && !/(?:grep|egrep|awk|sed|find\s+[^\n]+(?:-perm|-uid|-gid|-name|-context)|\b(?:is-active|is-enabled)\b)/i.test(String(test?.object?.command ?? '')))) reasons.push('A shellcommand Test collects output without a reliable filtering predicate.');
+  return [...new Set(reasons)];
+}
+/**
+ * Conservative, generic gate for the Home "Likely automatable" analysis.
+ * This does not author or rewrite content; it prevents a schema-valid but
+ * selectorless/partial heuristic draft from being advertised as a likely
+ * candidate. Human-approved exceptions remain eligible when the technical
+ * Test itself is concrete and preserves its normal pass/fail result.
+ */
+export function isLikelyAutomatableDraft(result: AssistedDraftResult, checkText: string, pack?: MetadataPack): boolean {
+  return likelyAutomationReviewReasons(result, checkText, pack).length === 0;
+}
+
 function candidateFor(input: AssistedDraftInput, pack: MetadataPack): Candidate | undefined {
   const text = input.checkText;
   // When no title is supplied, infer entirely from check text. Keep the legacy
   // title-first context when an author provides one for benchmark-family hints.
   const suppliedTitle = cleanText(input.title);
   const context = suppliedTitle ? `${suppliedTitle}\n${text}` : text;
-  return officeSemanticCandidate(context, input.platform) ?? browserSemanticCandidate(context, input.platform) ?? benchmarkFamilyCandidate(context, input.platform) ?? suseSemanticCandidate(context, input.platform) ?? ubuntuSemanticCandidate(context, input.platform) ?? solarisSemanticCandidate(context, input.platform) ?? auditEventCandidate(context) ?? registryCandidate(text) ?? userRightCandidate(context, pack) ?? sysctlCandidate(text) ?? firewallFallbackCandidate(text) ?? systemdCandidate(text) ?? windowsKerberosCandidate(context) ?? windowsSemanticCandidate(context) ?? windowsCmdletCandidate(text) ?? windowsWmiCandidate(context) ?? windowsServiceCandidate(text) ?? graphicalDisplayCandidate(text) ?? auditRuleCandidate(text) ?? awkViolationCandidate(text) ?? promiscuousInterfaceCandidate(text) ?? auditFailureCandidate(text) ?? shostsEquivCandidate(text) ?? worldWritableDirectoryCandidate(text) ?? releaseCandidate(text) ?? mfaCandidate(text) ?? deviceLabelCandidate(text) ?? sshPrivateKeyCandidate(text) ?? findNoGroupCandidate(text) ?? nmcliWirelessCandidate(text) ?? packageGatedTextFileCandidate(text) ?? postconfCandidate(text) ?? sshBannerCandidate(text) ?? textFileContentCandidate(text) ?? sshdCandidate(text) ?? macSystemSetupCandidate(text) ?? macDisabledServiceCandidate(text) ?? macAccountCandidate(text) ?? linuxPartitionCandidate(text) ?? linuxKernelModuleCandidate(text) ?? selinuxCandidate(context) ?? networkDeviceCandidate(text) ?? solarisCandidate(text) ?? policyCandidate(context, input.platform) ?? packageCandidate(text) ?? windowsCertificateFileCandidate(context) ?? windowsFileCandidate(text) ?? interactiveInitializationOwnershipCandidate(text) ?? genericLinuxTextFileCandidate(context) ?? unixFileCandidate(context) ?? rhelSemanticCandidate(context, input.platform) ?? unixFileCandidate(text) ?? shellCommandCandidate(text);
+  // HKEY_CURRENT_USER is a hard capability boundary: do this before broad
+  // benchmark-family candidates so an earlier generic Windows branch cannot
+  // select the single-user registry collector for a per-profile source.
+  const explicitCurrentUser = /\b(?:HKEY_CURRENT_USER|HKCU)\b/i.test(text);
+  if (explicitCurrentUser && /registry|registry\s+hive|registry\s+path|value\s+name/i.test(text)) {
+    const perUser = registryCandidate(text);
+    if (perUser) return perUser;
+  }
+  return officeSemanticCandidate(context, input.platform) ?? browserSemanticCandidate(context, input.platform) ?? benchmarkFamilyCandidate(context, input.platform) ?? suseSemanticCandidate(context, input.platform) ?? ubuntuSemanticCandidate(context, input.platform) ?? solarisSemanticCandidate(context, input.platform) ?? auditEventCandidate(context) ?? registryCandidate(text) ?? userRightCandidate(context, pack) ?? sysctlCandidate(text) ?? firewallFallbackCandidate(text) ?? systemdCandidate(text) ?? windowsKerberosCandidate(context) ?? windowsSemanticCandidate(context) ?? windowsCmdletCandidate(text) ?? windowsWmiCandidate(context) ?? windowsServiceCandidate(text) ?? graphicalDisplayCandidate(text) ?? auditRuleCandidate(text) ?? awkViolationCandidate(text) ?? promiscuousInterfaceCandidate(text) ?? auditFailureCandidate(text) ?? shostsEquivCandidate(text) ?? worldWritableDirectoryCandidate(text) ?? releaseCandidate(text) ?? mfaCandidate(text) ?? deviceLabelCandidate(text) ?? sshPrivateKeyCandidate(text) ?? findNoGroupCandidate(text) ?? nmcliWirelessCandidate(text) ?? packageGatedTextFileCandidate(text) ?? postconfCandidate(text) ?? sshBannerCandidate(text) ?? chronyTimeSourceCandidate(text) ?? textFileContentCandidate(text) ?? sshdCandidate(text) ?? macSystemSetupCandidate(text) ?? macDisabledServiceCandidate(text) ?? macAccountCandidate(text) ?? linuxPartitionCandidate(text) ?? linuxKernelModuleCandidate(text) ?? selinuxCandidate(context) ?? networkDeviceCandidate(text) ?? solarisCandidate(text) ?? policyCandidate(context, input.platform) ?? packageCandidate(text) ?? windowsCertificateFileCandidate(context) ?? windowsFileCandidate(text) ?? interactiveInitializationOwnershipCandidate(text) ?? genericLinuxTextFileCandidate(context) ?? unixFileCandidate(context) ?? rhelSemanticCandidate(context, input.platform) ?? unixFileCandidate(text) ?? shellCommandCandidate(text);
 }
 
 function manualDraft(pack: MetadataPack, input: AssistedDraftInput, confidence: AssistedConfidence, assumptions: string[], unresolved: string[]): AssistedDraftResult {
@@ -1436,7 +1709,7 @@ function manualDraft(pack: MetadataPack, input: AssistedDraftInput, confidence: 
     ], allow_comment: true, allow_evidence: true }
   });
   const notes = annotation(pack, { title, checkText }, confidence, assumptions, unresolved);
-  return { ...result, yaml: `${notes}\n${result.yaml}`, confidence, assumptions, unresolved, generatedMode: 'manual' };
+  return { ...result, yaml: `${notes}\n${result.yaml}`, confidence, assumptions, unresolved, generatedMode: 'manual', automationClass: 'manual' };
 }
 
 export function createAssistedAssessment(pack: MetadataPack, input: AssistedDraftInput): AssistedDraftResult {
@@ -1503,7 +1776,7 @@ export function createAssistedAssessment(pack: MetadataPack, input: AssistedDraf
     : undefined;
   const generated = createGuidedAssessment(pack, {
     platform: firstPlatform(pack), id: slug(title, 'assessment'), title,
-    mode: 'automated', className: firstClass(pack), evaluate: explicitEvaluate ?? conditionalEvaluate ?? candidate.evaluate, dependencies: Object.keys(conditionalDependencies).length ? conditionalDependencies : undefined, applicability: explicitEvaluate || conditionalEvaluate ? undefined : input.applicability, objectStyle: input.objectStyle,
+    mode: 'automated', className: firstClass(pack), evaluate: explicitEvaluate ?? conditionalEvaluate ?? candidate.evaluate, dependencies: Object.keys(conditionalDependencies).length ? conditionalDependencies : undefined, applicability: explicitEvaluate || conditionalEvaluate ? undefined : input.applicability, objectStyle: input.objectStyle, inputs: candidate.inputs,
     tests: normalizedTests.map((test, index) => ({
       id: testIds[index], title: test.title, capability: candidate.capability,
       object: test.object ?? candidate.object, fields: test.fields, presenceOnly: test.presenceOnly ?? candidate.presenceOnly ?? false, itemFound: test.itemFound
@@ -1526,5 +1799,5 @@ export function createAssistedAssessment(pack: MetadataPack, input: AssistedDraf
   const unresolved = candidate.conditionalBranches ? [candidate.conditionalElseReason ?? `Select or create the applicability Assessments for ${candidate.conditionalBranches.map(branch => branch.label).join(' and ')}; the generated if/else-if branches are placeholders until those files are linked.`, 'Confirm the inferred capability, selectors, datatype, and expected value against the original STIG.'] : candidate.review ?? (candidate.testCandidates || candidate.fields ? ['Confirm the inferred capability, selectors, datatype, and expected value against the original STIG.'] : ['Add the expected field predicate(s); this draft currently checks only Item presence.']);
   const assumptions = [...titleAssumptions, ...candidate.assumptions];
   const notes = annotation(pack, { title, checkText }, candidate.confidence, assumptions, unresolved);
-  return { ...generated, yaml: `${notes}\n${generated.yaml}`, confidence: candidate.confidence, assumptions, unresolved, generatedMode: 'automated' };
+  return { ...generated, yaml: `${notes}\n${generated.yaml}`, confidence: candidate.confidence, assumptions, unresolved, generatedMode: 'automated', automationClass: Object.keys((generated.document as any)?.assessment?.inputs ?? {}).length ? 'organizational-input' : 'fully-automated' };
 }

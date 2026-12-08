@@ -6,7 +6,7 @@ Before claiming ANY SCAP-NG engineering task complete, perform an adversarial se
 
 # P0 OWNER DIRECTIVE — EDITOR MUST USE CURRENT SINGLE SCAP-NG 0.4.1 (2026-11-19)
 
-**Active, mandatory authoring specification: canonical `vanderpol/scap-ng` flat `schema/`, version `0.4.1` only.** The editor is now repinned to canonical `d1ab0283e09369c2c734d3b8f93b65007441cf07`; the previous `f51ab2c5` pack was a historical migration checkpoint and is not an active authoring contract. The active editor pack is 238 resources with 101 reviewed capabilities; four canonical ESX mappings remain explicitly experimental/proposed and are not silently promoted.
+**Active, mandatory authoring specification: canonical `vanderpol/scap-ng` flat `schema/`, version `0.4.1` only.** The editor is now repinned to canonical `2d983fcbd7b2367d567ca8ccc689a378d08905e4`; the previous `f51ab2c5` pack was a historical migration checkpoint and is not an active authoring contract. The active editor pack is 239 resources with 101 reviewed capabilities; four canonical ESX mappings remain explicitly experimental/proposed and are not silently promoted.
 
 **Immediate task:** complete current source-preserving Graphical Rule changes in [PR #67](https://github.com/vanderpol/scap-ng-vscode/pull/67) without rewriting them, then give [Editor Issue #65](https://github.com/vanderpol/scap-ng-vscode/issues/65) highest priority **before additional substantial GUI/CRUD/wizard features**. Do not interrupt an in-flight installer/test; preserve the current 0.4.0 VSIX only as historical rollback, never current authoring. Merge reviewable completed increments per mainline policy.
 
@@ -40,10 +40,10 @@ Current integration checkpoint: **Editor still has active draft stacks; integrat
 ## Integrated 0.4.1 baseline and development hold
 
 PRs #67 and #68 are being consolidated on this mainline baseline. The active editor contract is exactly SCAP-NG 0.4.1 from
-`scap-ng@d1ab0283e09369c2c734d3b8f93b65007441cf07`, with the reviewed editor-pack
-exporter at `scap-ng-tools@12fdbad376a83a8a691bdb8509de36ede1480088`. The verified
+`scap-ng@2d983fcbd7b2367d567ca8ccc689a378d08905e4`, with the reviewed editor-pack
+exporter at `scap-ng-tools@fc857c96bbb850168cc730e55d03e18d4ea895c7`. The verified
 offline pack manifest SHA-256 is
-`9a531bcaaf6555b50689f4ceee06fb604c7013b3ee0b544b3af9e6b9dc7ac6e1`.
+`51a96cbe8e596be475804cbc1eeae85ccacaacef729c137c167973fc4b47939c`.
 
 Substantial new editor features are paused pending schema-first converter work
 in `scap-ng-tools#83` and normative language work in `scap-ng#80`. Preserve
@@ -56,7 +56,7 @@ than inventing converter or schema semantics.
 
 ## Current owner handoff — 2026-11-14 (overrides old 0.4.0 assumptions)
 
-- Active authoring language is **one 0.4.1 flat canonical schema**, not the historical 0.4.0 pack. The verified current pin is `d1ab0283e09369c2c734d3b8f93b65007441cf07`, family digest `1755c893712ef30334dc7ecadc88e5abf387c2d60a75211bc2445b7cefa2e7d4`, and pack manifest `9a531bcaaf6555b50689f4ceee06fb604c7013b3ee0b544b3af9e6b9dc7ac6e1`. The pack contains 101 active capabilities; four ESX mappings remain explicit experimental/proposed content. Do not update only a label: regenerate/verify the complete offline schema/semantic/vocabulary/editor pack and reject incompatible old content.
+- Active authoring language is **one 0.4.1 flat canonical schema**, not the historical 0.4.0 pack. The verified current pin is `2d983fcbd7b2367d567ca8ccc689a378d08905e4`, family digest `dc650646a24e727e68de242027cca3058683accc531f07bf6ace217609755b24`, and pack manifest `51a96cbe8e596be475804cbc1eeae85ccacaacef729c137c167973fc4b47939c`. The pack contains 101 active capabilities; four ESX mappings remain explicit experimental/proposed content. Do not update only a label: regenerate/verify the complete offline schema/semantic/vocabulary/editor pack and reject incompatible old content.
 - Owner priority is **real scanner core capabilities + Sets/Filters + 20–30 native gatherers**, executed in `scap-ng-ri`, not more UI documentation reports. VS Code continues its own bounded [Issue #61](https://github.com/vanderpol/scap-ng-vscode/issues/61) and PR #59 work **independently** without blocking scanner progress. Work Codex may proceed autonomously through self-contained GitHub tasks and draft PR increments, except genuine owner semantic/security/release/merge decisions.
 - **Source YAML is authoritative.** Graphical Structured and Guided wizard use the same schema-driven transaction engine, targeted mutations and undo/redo; no full-file formatting, no silent new grammar. Preserve comments, multiline/inline Object+Require, anchors/quoting and no-op byte identity. Display Evaluate at top with Tests nested; Variables and shared References are visible in purposeful order, less-common Organizational Input lower; detailed tree placement is an editor UI decision, **serialization must remain correct**. Support complete schema-driven CRUD (dynamic keys, arrays, nested objects, references), guarded literal/Variable/Input controls, field-specific operators and Item/Field cardinality, contextual help, Variable dereference, renamed/referenced node integrity.
 - Schema/OVAL parity: `scap-ng` owns normative documentation and all native field/operator enum constraints; `scap-ng-tools` owns converted YAML and native applicability/shared Assessment outputs. Read-only qualified conversion corpus in editor only after explicit pin and provenance; never use stale 65-benchmark archives as current examples or invent PASS/FAIL.
@@ -64,13 +64,17 @@ than inventing converter or schema semantics.
 - Do not overwrite an existing branch, commit an untracked debug Assessment, merge, or release without explicit authorization. Once CI/build works, implement/edit/install/test the VSIX on the approved VM and publish concise source-linked receipts; don't pause after every mundane change.
 
 
+## Persistent project knowledge
+
+Read [the retrospective handoff](docs/knowledge/RETROSPECTIVE-2026-12-04.md) and [knowledge index](docs/knowledge/README.md) after this file. They capture durable user preferences and rejected approaches; the exact 0.4.1 canonical pack, current source and tests supersede historical status.
+
 ## Mission and required reading
 
 Build a **standalone, open-source, offline-first VS Code editor** for drafting, inspecting and maintaining **current SCAP-NG 0.4.1** content. Historical 0.4.0 is readable only under an explicitly diagnosed legacy/migration boundary and is not a supported authoring target. The editor is **not** the compliance scanner, OVAL evaluator, converter, standards authority or source-of-truth for Assessment semantics.
 
 Before coding, read this file, [SCAP-NG primer](docs/SCAP-NG-PRIMER.md), [editor blueprint](docs/EDITOR-BLUEPRINT.md), [one-clone workspace setup](docs/WORKSPACE-BOOTSTRAP.md) and the numbered GitHub implementation issues. Use their acceptance criteria for incremental working deliveries.
 
-**Clean-clone setup (Linux):** Clone only this `scap-ng-vscode` repository. `dependency-pins.json` is the source of truth for optional local public checkouts; `schema-profile.json` pins the complete editor pack. `npm run bootstrap:deps` fetches exact public commits into ignored `.external/`; after installing the tools Python dependencies, `npm run bootstrap:pack` builds and byte-verifies the offline pack, and `npm run verify:offline` checks all resources without a network lookup. Never use moving `main`, private research or unavailable paths as hidden prerequisites. A full 65-stream library is **not** part of bootstrap: its historical review ZIP predates the owner-amended grammar and requires a newly qualified pinned artifact.
+**Clean-clone setup (Linux):** Clone only this `scap-ng-vscode` repository. `dependency-pins.json` is the source of truth for optional local public checkouts; `schema-profile.json` pins the complete editor pack. `npm run bootstrap:deps` fetches exact public commits into ignored `.external/`; after installing the tools Python dependencies, `npm run bootstrap:pack` builds and byte-verifies the offline pack, and `npm run verify:offline` checks all resources without a network lookup. Never use moving `main`, private research or unavailable paths as hidden prerequisites. A historical full 65-stream review library is **not** part of bootstrap; the owner-directed current 0.4.1 content release is pinned separately under `content_release` and must be verified before use.
 
 **Owner direction recorded 2026-10-31 and 2026-11-02:** [Schema-driven authoring help, explicit hideable defaults, and offline regex/sample-data playground](docs/SCHEMA-DRIVEN-HELP-AND-PLAYGROUND.md) is now a required product acceptance contract; track implementation in [issue #7](https://github.com/vanderpol/scap-ng-vscode/issues/7). Persist editor-generated human-readable Test summaries in native `test_title` as specified in [issue #8](https://github.com/vanderpol/scap-ng-vscode/issues/8). Neither feature may fabricate scanner PASS/FAIL. Do not hard-code a competing documentation/default/enum registry.
 
@@ -82,12 +86,34 @@ The editor's **sole authoring grammar and examples** come from the exact canonic
 
 ## Canonical contracts and version pinning
 
-- Canonical public source: [vanderpol/scap-ng](https://github.com/vanderpol/scap-ng/tree/d1ab0283e09369c2c734d3b8f93b65007441cf07), especially the **flat** [0.4 schema directory](https://github.com/vanderpol/scap-ng/tree/d1ab0283e09369c2c734d3b8f93b65007441cf07/schema), [schema README](https://github.com/vanderpol/scap-ng/blob/d1ab0283e09369c2c734d3b8f93b65007441cf07/schema/README.md), [authoring vocabulary](https://github.com/vanderpol/scap-ng/blob/d1ab0283e09369c2c734d3b8f93b65007441cf07/schema/authoring-vocabulary.en.json), [current examples](https://github.com/vanderpol/scap-ng/tree/d1ab0283e09369c2c734d3b8f93b65007441cf07/examples) and [generated reference](https://github.com/vanderpol/scap-ng/blob/d1ab0283e09369c2c734d3b8f93b65007441cf07/docs/generated/schema-reference.md).
-- Shared offline converter/authoring utilities and the [editor-pack export procedure](https://github.com/vanderpol/scap-ng-tools/blob/12fdbad376a83a8a691bdb8509de36ede1480088/docs/EDITOR-PACK-CUTOVER.md) live in public `vanderpol/scap-ng-tools`. The previous research repository is private and **must not** be required to build, test, or implement this extension.
+### Current authoring content input — owner-directed 2026-12-08
+
+For current content browsing and authoring qualification, use the public
+`vanderpol/scap-ng-content` release
+[`scap-ng-content-0.1.0-20261208-metadata`](https://github.com/vanderpol/scap-ng-content/releases/tag/scap-ng-content-0.1.0-20261208-metadata).
+Use its **authoring archive**, never the RI archive:
+
+- `scap-ng-content-authoring-0.1.0-20261208-metadata.tar.zst`
+- `full65-20261208-metadata-manifest.json`
+- release `checksums.txt`
+- Tools converter `scap-ng-tools@6661194a9bbca7b4227f452777d8da302f800165`
+- repository manifest source `scap-ng-content@4e098b0feba66e5c57b263a961d5150bdb260ab2`
+
+The pinned archive and manifest are recorded in `dependency-pins.json` and
+`docs/CURRENT-CONTENT-RELEASE-20261208.md`. Verify the archive checksum before
+indexing it. The release uses per-Benchmark paths of the form
+`authoring/<benchmark-id>/<benchmark-version>/`; the editor must keep those
+packages isolated when a root containing all 65 Benchmarks is selected. This
+content is authoring/conversion metadata only, not RI execution or SCC proof.
+Use `npm run bootstrap:content` for online materialization and
+`npm run verify:content:offline` for a fail-closed cached verification.
+
+- Canonical public source: [vanderpol/scap-ng](https://github.com/vanderpol/scap-ng/tree/2d983fcbd7b2367d567ca8ccc689a378d08905e4), especially the **flat** [0.4 schema directory](https://github.com/vanderpol/scap-ng/tree/2d983fcbd7b2367d567ca8ccc689a378d08905e4/schema), [schema README](https://github.com/vanderpol/scap-ng/blob/2d983fcbd7b2367d567ca8ccc689a378d08905e4/schema/README.md), [authoring vocabulary](https://github.com/vanderpol/scap-ng/blob/2d983fcbd7b2367d567ca8ccc689a378d08905e4/schema/authoring-vocabulary.en.json), [current examples](https://github.com/vanderpol/scap-ng/tree/2d983fcbd7b2367d567ca8ccc689a378d08905e4/examples) and [generated reference](https://github.com/vanderpol/scap-ng/blob/2d983fcbd7b2367d567ca8ccc689a378d08905e4/docs/generated/schema-reference.md).
+- Shared offline converter/authoring utilities and the [editor-pack export procedure](https://github.com/vanderpol/scap-ng-tools/blob/fc857c96bbb850168cc730e55d03e18d4ea895c7/docs/EDITOR-PACK-CUTOVER.md) live in public `vanderpol/scap-ng-tools`. The previous research repository is private and **must not** be required to build, test, or implement this extension.
 - **Pin the exact upstream Git commit used for each editor build** and expose the version/SHA in About/diagnostics. Do not treat moving `main` as a release version; never mix schema, mappings and vocabulary from different commits. Avoid old 0.3 or historical 0.4-A examples.
 - Canonical **owner-amended pre-release 0.4** uses Test-local `capability` and `require`. A comparison Test serializes `item_requirement: {items_found: one_or_more, items_satisfying: every}` before sibling `field_requirement: {values_found: one_or_more, values_matching: every}`. Presence-only Tests retain only `item_requirement.items_found`; Result wire fields are separate and unchanged. These controls are schema-driven, never hidden runtime defaults. Logical `and`, `or`, `one`, `xor` are different: `one` means exactly one, `xor` means odd parity. Do not reintroduce named `states` or `states_match`, `select`/`collect` wrappers, or old ungrouped Item keys.
 - **Presentation order is an editor acceptance contract**, reflected in the pinned schema property declarations and current examples: show `item_requirement`, then `field_requirement`, then `fields`. Prefer a one-line complete `fields` map for short simple predicates (e.g. `fields: {type: {equals: dword}, value: {equals: 1}}`), but keep complex regex/logic readable as a block. Never reorder an existing valid document merely by opening/saving it. Regression tests cover the declared and actual layout.
-- **Important exporter boundary:** The 238-resource metadata-pack builder sorts JSON object keys for deterministic hashes, so `Object.keys(pack.resource(...).properties)` does **not** preserve the original JSON Schema declaration/presentation order. Consume the pinned canonical source's order or extend the reviewed exporter with derived order metadata before implementing forms; do not hand-maintain a second hardcoded order registry. The rendered editor must be tested against the canonical examples, not alphabetically ordered pack keys.
+- **Important exporter boundary:** The 239-resource metadata-pack builder sorts JSON object keys for deterministic hashes, so `Object.keys(pack.resource(...).properties)` does **not** preserve the original JSON Schema declaration/presentation order. Consume the pinned canonical source's order or extend the reviewed exporter with derived order metadata before implementing forms; do not hand-maintain a second hardcoded order registry. The rendered editor must be tested against the canonical examples, not alphabetically ordered pack keys.
 - The versioned `authoring-vocabulary.en.json` provides English labels and guided prompts, **not grammar or enum values**. The corresponding JSON Schemas and capability mappings govern serialized tokens.
 - The upstream source repository does not necessarily grant a blanket code/content redistribution license. **Do not copy or vendor its code/schema/content without checking permissions**. Support an explicitly selected local toolchain/schema and, when permitted, bundle an offline pinned copy with checksums.
 
