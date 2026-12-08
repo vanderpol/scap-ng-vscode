@@ -534,7 +534,13 @@ test('automation analysis reports progress and can be restarted without strandin
   assert.match(extensionSource, /if\s*\(!force\)\s*return running/);
   assert.match(extensionSource, /cancellation\.requested = true/);
   assert.match(extensionSource, /publishProgress/);
+  assert.match(extensionSource, /Benchmark automation analysis failed for/);
+  assert.match(extensionSource, /Manual Benchmark automation analysis command failed/);
+  assert.match(extensionSource, /Benchmark automation analysis failed for/);
+  assert.match(extensionSource, /Manual Benchmark automation analysis command failed/);
   assert.match(welcomeSource, /Restart analysis/);
+  assert.match(welcomeSource, /Automation analysis failed/);
+  assert.match(welcomeSource, /Automation analysis failed/);
   assert.match(welcomeSource, /manual Rule automation remains available/);
   assert.doesNotMatch(welcomeSource, /data-command=\"scapNg\.analyzeBenchmarkAutomation\" disabled/);
 });

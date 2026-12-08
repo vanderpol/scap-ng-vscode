@@ -237,6 +237,7 @@ function cleanRuleDiscussion(value: unknown): string {
 
 interface BenchmarkAutomationAnalysis {
   state: 'not-run' | 'running' | 'complete' | 'partial';
+  error?: string;
   likelyAutomatable: number;
   likelyRuleUris: string[];
   scanned: number;
@@ -3875,8 +3876,17 @@ export function activate(context: vscode.ExtensionContext) {
         }
         return result;
       } catch (error) {
+        const diagnostic = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+        console.error(`[SCAP-NG] Benchmark automation analysis failed for ${selected.key}: ${diagnostic}`, error);
         if (automationAnalysisGenerations.get(selected.key) === generation) {
-          automationAnalysis.delete(selected.key);
+          // Do not silently turn a failed run back into TBD. Keep the
+          // failure visible and retryable; only a complete result is a cache
+          // hit for the next automatic pass.
+          automationAnalysis.set(selected.key, {
+            state: 'partial', error: diagnostic, likelyAutomatable: 0,
+            likelyRuleUris: [], scanned: 0, total: selected.automation.needsAutomation,
+            analyzedAt: new Date().toISOString()
+          });
           WelcomePanel.updateContext(welcomeContextInfo(), Boolean(pack));
         }
         throw error;
@@ -4340,10 +4350,19 @@ export function activate(context: vscode.ExtensionContext) {
       : undefined;
     if (!selected) { await api.window.showInformationMessage('Select a Benchmark before analyzing automation gaps.'); return; }
     if (!loadPack(selected.benchmark.path) && !pack) { await api.window.showWarningMessage('A verified offline metadata pack is required for automation analysis.'); return; }
-    const result = await ensureBenchmarkAutomationAnalysis(true, selected.key);
-    if (result) await api.window.showInformationMessage(result.state === 'complete'
-      ? `Automation analysis complete: ${result.likelyAutomatable} of ${result.total} Rules look promising for author review.`
-      : `Automation analysis stopped after ${result.scanned} of ${result.total} Rules; results are incomplete. Manual Rule automation remains available.`);
+    try {
+      const result = await ensureBenchmarkAutomationAnalysis(true, selected.key);
+      if (result) await api.window.showInformationMessage(result.state === 'complete'
+        ? `Automation analysis complete: ${result.likelyAutomatable} of ${result.total} Rules look promising for author review.`
+        : result.error
+          ? `Automation analysis failed: ${result.error}`
+          : `Automation analysis stopped after ${result.scanned} of ${result.total} Rules; results are incomplete. Manual Rule automation remains available.`);
+      else await api.window.showWarningMessage('Automation analysis did not start because the selected Benchmark is still being restored or is no longer indexed. Refresh Benchmark data, then restart analysis.');
+    } catch (error) {
+      const diagnostic = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+      console.error(`[SCAP-NG] Manual Benchmark automation analysis command failed: ${diagnostic}`, error);
+      await api.window.showErrorMessage(`Automation analysis failed: ${diagnostic}`);
+    }
   }));
   context.subscriptions.push(vscode.commands.registerCommand('scapNg.testRegex', (argument: any) => RegexTesterPanel.open(context, argument?.document ?? api.window.activeTextEditor?.document, pack, { useFirst: argument?.useFirst === true })));
   context.subscriptions.push(vscode.commands.registerCommand('scapNg.testObject', () => SampleObjectTesterPanel.open(context, api.window.activeTextEditor?.document, pack)));
