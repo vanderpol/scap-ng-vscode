@@ -3915,6 +3915,10 @@ export function activate(context: vscode.ExtensionContext) {
   registerYamlHoverProvider(context, () => pack, api);
   registerYamlCodeActions(context, () => pack, api);
   const build = readBuildInfo(context.extensionPath);
+  // Reattach the Home panel after an extension-host reload. Without a
+  // serializer, a retained webview can keep displaying the old TBD snapshot
+  // while the new extension host has no panel reference to update.
+  WelcomePanel.registerSerializer(context, () => Boolean(pack), build, welcomeContextInfo);
   // Test harness hook only: a real Extension Development Host can open the
   // graphical surface for screenshot/host receipts without changing the
   // default YAML-first activation path.

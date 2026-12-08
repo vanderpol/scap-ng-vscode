@@ -76,6 +76,7 @@ function html(packLoaded: boolean, build: WelcomeBuildInfo, contextInfo: Welcome
 
 export class WelcomePanel {
   private static panel: any;
+
   static updateContext(info: WelcomeContextInfo, packLoaded = true) {
     if (!this.panel) return;
     const rootSummary = info.benchmarkRootPath ? ` Benchmark root: ${info.benchmarkRootPath}.` : '';
@@ -84,16 +85,10 @@ export class WelcomePanel {
       : info.authoringMode === 'standalone'
         ? `Standalone Assessment mode. A saved Benchmark root can be restored at any time.${rootSummary}${packLoaded ? '' : ' Guided authoring and schema validation still require editor setup.'}`
         : `No Benchmark is selected. Standalone Assessments remain available; choose a root to enable Benchmark-scoped authoring.${rootSummary}${packLoaded ? '' : ' Guided authoring and schema validation still require editor setup.'}`;
-    this.panel.webview.postMessage({ type: 'context', ...info, statusText });
+    void this.panel.webview.postMessage({ type: 'context', ...info, statusText });
   }
-  static open(context: vscode.ExtensionContext, getPack: () => boolean, build: WelcomeBuildInfo, getContext: () => WelcomeContextInfo = () => ({ benchmarkRootSelected: false })) {
-    const api: any = vscode;
-    if (this.panel) {
-      this.panel.webview.html = html(getPack(), build, getContext());
-      this.panel.reveal(api.ViewColumn?.One ?? 1);
-      return;
-    }
-    const panel = api.window.createWebviewPanel('scapNg.welcome', 'SCAP-NG Home', api.ViewColumn?.One ?? 1, { enableScripts: true, retainContextWhenHidden: true });
+
+  private static attach(context: vscode.ExtensionContext, panel: any, getPack: () => boolean, build: WelcomeBuildInfo, getContext: () => WelcomeContextInfo) {
     this.panel = panel;
     panel.webview.html = html(getPack(), build, getContext());
     panel.webview.onDidReceiveMessage(async (message: any) => {
@@ -107,7 +102,7 @@ export class WelcomePanel {
         return;
       }
       try {
-        await api.commands.executeCommand(message.command, message.args);
+        await vscode.commands.executeCommand(message.command, message.args);
         panel.webview.postMessage({ type: 'result', ok: true, message: 'Command opened. This Home tab can remain open while you work.' });
       } catch (error) {
         panel.webview.postMessage({ type: 'result', ok: false, message: error instanceof Error ? error.message : String(error) });
@@ -115,5 +110,24 @@ export class WelcomePanel {
     });
     panel.onDidDispose(() => { if (this.panel === panel) this.panel = undefined; });
     context.subscriptions.push(panel);
+  }
+
+  static registerSerializer(context: vscode.ExtensionContext, getPack: () => boolean, build: WelcomeBuildInfo, getContext: () => WelcomeContextInfo) {
+    const register = (vscode.window as any).registerWebviewPanelSerializer;
+    if (typeof register !== 'function') return;
+    context.subscriptions.push(register.call(vscode.window, 'scapNg.welcome', {
+      deserializeWebviewPanel: async (panel: any) => this.attach(context, panel, getPack, build, getContext)
+    }));
+  }
+
+  static open(context: vscode.ExtensionContext, getPack: () => boolean, build: WelcomeBuildInfo, getContext: () => WelcomeContextInfo = () => ({ benchmarkRootSelected: false })) {
+    const api: any = vscode;
+    if (this.panel) {
+      this.panel.webview.html = html(getPack(), build, getContext());
+      this.panel.reveal(api.ViewColumn?.One ?? 1);
+      return;
+    }
+    const panel = api.window.createWebviewPanel('scapNg.welcome', 'SCAP-NG Home', api.ViewColumn?.One ?? 1, { enableScripts: true, retainContextWhenHidden: true });
+    this.attach(context, panel, getPack, build, getContext);
   }
 }

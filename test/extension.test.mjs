@@ -540,6 +540,7 @@ test('automation analysis reports progress and can be restarted without strandin
   assert.match(extensionSource, /Manual Benchmark automation analysis command failed/);
   assert.match(welcomeSource, /Restart analysis/);
   assert.match(welcomeSource, /Automation analysis failed/);
+  assert.match(welcomeSource, /registerWebviewPanelSerializer/);
   assert.match(welcomeSource, /Automation analysis failed/);
   assert.match(welcomeSource, /manual Rule automation remains available/);
   assert.doesNotMatch(welcomeSource, /data-command=\"scapNg\.analyzeBenchmarkAutomation\" disabled/);
