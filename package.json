@@ -13,6 +13,8 @@
     "bootstrap:deps": "python3 scripts/bootstrap_dependencies.py",
     "bootstrap:pack": "python3 scripts/bootstrap_dependencies.py --with-pack",
     "verify:offline": "python3 scripts/bootstrap_dependencies.py --offline --with-pack",
+    "bootstrap:content": "python3 scripts/bootstrap_content_release.py",
+    "verify:content:offline": "python3 scripts/bootstrap_content_release.py --offline",
     "package": "npm run package:vsix",
     "package:vsix": "npm run build && node scripts/package-vsix.mjs",
     "test:host": "npm run build && node scripts/host-acceptance-probe.mjs",
