@@ -113,16 +113,10 @@ function benchmarkPlatformIdentities(value: unknown): BenchmarkPlatformIdentity[
 }
 
 function packageRootForPath(value: string): string | undefined {
-  const normalized = value.replaceAll('\\', '/').replace(/\/+$/, '');
+  const normalized = value.replaceAll('\\', '/');
   const marker = '/authoring/direct-slice/';
   const index = normalized.lastIndexOf(marker);
-  if (index >= 0) return normalized.slice(0, index);
-  const authoringMarker = '/authoring/';
-  const authoringIndex = normalized.lastIndexOf(authoringMarker);
-  if (authoringIndex < 0) return undefined;
-  const suffix = normalized.slice(authoringIndex + authoringMarker.length).split('/');
-  if (suffix.length < 3 || !suffix[0] || !suffix[1]) return undefined;
-  return normalized.slice(0, authoringIndex + authoringMarker.length) + suffix[0] + '/' + suffix[1];
+  return index >= 0 ? normalized.slice(0, index) : undefined;
 }
 
 function coveragePackagePath(value: string): string {

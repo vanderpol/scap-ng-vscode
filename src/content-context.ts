@@ -58,31 +58,12 @@ export interface BenchmarkContextSummary {
   automation: RuleAutomationSummary;
 }
 
-/**
- * Return the package root for a supported authoring layout.
- *
- * The original editor corpus grouped files below
- * `.../authoring/direct-slice/`.  The current scap-ng-content authoring
- * release keeps each Benchmark in its own
- * `.../authoring/<benchmark-id>/<benchmark-version>/` directory.  Both
- * layouts are source-faithful; the path is only an indexing boundary and is
- * never serialized into SCAP-NG references.
- */
+/** Return the package root for the canonical direct-slice layout. */
 export function packageRootForPath(value: string): string | undefined {
-  const normalized = value.replaceAll('\\', '/').replace(/\/+$/, '');
+  const normalized = value.replaceAll('\\', '/');
   const marker = '/authoring/direct-slice/';
   const index = normalized.lastIndexOf(marker);
-  if (index >= 0) return normalized.slice(0, index);
-
-  const authoringMarker = '/authoring/';
-  const authoringIndex = normalized.lastIndexOf(authoringMarker);
-  if (authoringIndex < 0) return undefined;
-  const suffix = normalized.slice(authoringIndex + authoringMarker.length).split('/');
-  // Release packages have exactly these first two ownership components:
-  // benchmark identity and the authored Benchmark version. Require a file
-  // below them so archive-level metadata is not treated as content.
-  if (suffix.length < 3 || !suffix[0] || !suffix[1]) return undefined;
-  return normalized.slice(0, authoringIndex + authoringMarker.length) + suffix[0] + '/' + suffix[1];
+  return index >= 0 ? normalized.slice(0, index) : undefined;
 }
 
 function documentSummary(document: IndexedDocument, ruleAutomation?: Pick<BenchmarkContextDocument, 'automationStatus' | 'automationClass' | 'automationAssessmentId' | 'manualAssessmentId'>, inheritedApplicability?: readonly ApplicabilityCoverageLevel[]): BenchmarkContextDocument {
@@ -257,12 +238,8 @@ function compactBenchmarkName(title: string | undefined): string | undefined {
  * disambiguator. This is presentation-only and never changes YAML, package
  * manifests, references, or result identities.
  */
-export function benchmarkContextDisplayName(context: BenchmarkContextSummary): string {
-  return compactBenchmarkName(context.benchmark.title) ?? context.packagePath;
-}
-
 export function benchmarkContextLabels(contexts: readonly BenchmarkContextSummary[]): Map<string, string> {
-  const bases = contexts.map(benchmarkContextDisplayName);
+  const bases = contexts.map(context => compactBenchmarkName(context.benchmark.title) ?? context.packagePath);
   const counts = new Map<string, number>();
   for (const base of bases) counts.set(base, (counts.get(base) ?? 0) + 1);
   return new Map(contexts.map((context, index) => {

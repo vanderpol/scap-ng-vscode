@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorkspaceIndex } from '../dist/indexer.js';
-import { applicabilityForBenchmark, benchmarkApplicabilityAssessments, benchmarkApplicabilitySummary, benchmarkApplicabilityUsage, benchmarkContextDisplayName, benchmarkContextLabels, benchmarkContextPlatform, benchmarkContexts, benchmarkRuleAssessments, packageRootForPath } from '../dist/content-context.js';
+import { applicabilityForBenchmark, benchmarkApplicabilityAssessments, benchmarkApplicabilitySummary, benchmarkApplicabilityUsage, benchmarkContextLabels, benchmarkContextPlatform, benchmarkContexts, benchmarkRuleAssessments } from '../dist/content-context.js';
 
 const root = '/workspace/content/documents/01-product/authoring/direct-slice';
 
@@ -66,7 +66,6 @@ test('benchmark labels expose canonical IDs only when human names collide', () =
     { ...base, key: 'three', benchmark: { uri: '', path: '', id: 'source-three-ghi789', title: 'Ubuntu 22.04 LTS' } }
   ];
   const labels = benchmarkContextLabels(contexts);
-  assert.equal(benchmarkContextDisplayName(contexts[0]), 'Ubuntu 24.04 LTS');
   assert.equal(labels.get('one'), 'Ubuntu 24.04 LTS — source-one-abc123');
   assert.equal(labels.get('two'), 'Ubuntu 24.04 LTS — source-two-def456');
   assert.equal(labels.get('three'), 'Ubuntu 22.04 LTS');
@@ -93,25 +92,6 @@ test('benchmark contexts can group a user-selected folder outside the direct-sli
   assert.equal(contexts[0].packagePath, root);
   assert.equal(contexts[0].ruleCount, 1);
   assert.equal(contexts[0].assessmentCount, 0);
-});
-
-test('current metadata-release layout keeps each Benchmark package isolated', () => {
-  const index = new WorkspaceIndex();
-  const root = '/tmp/scap-ng-content/authoring';
-  const one = `${root}/benchmark-one/001.002.003`;
-  const two = `${root}/benchmark-two/004.005.006`;
-  const benchmark = (id, title, rule) => `benchmark:\n  id: ${id}\n  title:\n    - text: ${title}\n      language: en\n  groups:\n    - id: group-${id}\n      rules: [${rule}]\n`;
-  index.update(`${one}/benchmark.yaml`, benchmark('benchmark-one', 'One Benchmark', 'one-rule'));
-  index.update(`${one}/rules/one-rule-rule.yaml`, 'rule:\n  id: one-rule\n  title: One Rule\n');
-  index.update(`${two}/benchmark.yaml`, benchmark('benchmark-two', 'Two Benchmark', 'two-rule'));
-  index.update(`${two}/rules/two-rule-rule.yaml`, 'rule:\n  id: two-rule\n  title: Two Rule\n');
-  const contexts = benchmarkContexts(index, [root]);
-  assert.equal(contexts.length, 2);
-  assert.deepEqual(contexts.map(context => context.ruleCount), [1, 1]);
-  assert.deepEqual(contexts.map(context => context.rules[0].id).sort(), ['one-rule', 'two-rule']);
-  assert.notEqual(contexts[0].packagePath, contexts[1].packagePath);
-  assert.equal(packageRootForPath(`${root}/manifest.json`), undefined);
-  assert.equal(packageRootForPath(`${root}/benchmark-one/benchmark.yaml`), undefined);
 });
 
 test('multiple Benchmark documents in one root have distinct selectable context keys', () => {

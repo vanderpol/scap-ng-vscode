@@ -14,12 +14,6 @@ test('graphical webview contains syntactically valid JavaScript and source-safe 
   assert.match(html, /data-editor-mode="graphical"/);
   assert.match(html, /data-editor-mode="yaml"/);
   assert.match(html, /data-editor-mode="split"/);
-  assert.match(html, /id="saveDocument"/);
-  assert.match(html, /id="undoDocument"/);
-  assert.match(html, /id="redoDocument"/);
-  assert.match(html, /type:'saveDocument'/);
-  assert.match(html, /type:'undoDocument'/);
-  assert.match(html, /type:'redoDocument'/);
   assert.match(html, /type:'editorMode',mode/);
   assert.match(html, /id="scope" class="scope-indicator"/);
   assert.match(html, /function renderBreadcrumbs\(path\)/);

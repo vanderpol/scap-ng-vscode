@@ -64,17 +64,13 @@ than inventing converter or schema semantics.
 - Do not overwrite an existing branch, commit an untracked debug Assessment, merge, or release without explicit authorization. Once CI/build works, implement/edit/install/test the VSIX on the approved VM and publish concise source-linked receipts; don't pause after every mundane change.
 
 
-## Persistent project knowledge
-
-Read [the retrospective handoff](docs/knowledge/RETROSPECTIVE-2026-12-04.md) and [knowledge index](docs/knowledge/README.md) after this file. They capture durable user preferences and rejected approaches; the exact 0.4.1 canonical pack, current source and tests supersede historical status.
-
 ## Mission and required reading
 
 Build a **standalone, open-source, offline-first VS Code editor** for drafting, inspecting and maintaining **current SCAP-NG 0.4.1** content. Historical 0.4.0 is readable only under an explicitly diagnosed legacy/migration boundary and is not a supported authoring target. The editor is **not** the compliance scanner, OVAL evaluator, converter, standards authority or source-of-truth for Assessment semantics.
 
 Before coding, read this file, [SCAP-NG primer](docs/SCAP-NG-PRIMER.md), [editor blueprint](docs/EDITOR-BLUEPRINT.md), [one-clone workspace setup](docs/WORKSPACE-BOOTSTRAP.md) and the numbered GitHub implementation issues. Use their acceptance criteria for incremental working deliveries.
 
-**Clean-clone setup (Linux):** Clone only this `scap-ng-vscode` repository. `dependency-pins.json` is the source of truth for optional local public checkouts; `schema-profile.json` pins the complete editor pack. `npm run bootstrap:deps` fetches exact public commits into ignored `.external/`; after installing the tools Python dependencies, `npm run bootstrap:pack` builds and byte-verifies the offline pack, and `npm run verify:offline` checks all resources without a network lookup. Never use moving `main`, private research or unavailable paths as hidden prerequisites. A historical full 65-stream review library is **not** part of bootstrap; the owner-directed current 0.4.1 content release is pinned separately under `content_release` and must be verified before use.
+**Clean-clone setup (Linux):** Clone only this `scap-ng-vscode` repository. `dependency-pins.json` is the source of truth for optional local public checkouts; `schema-profile.json` pins the complete editor pack. `npm run bootstrap:deps` fetches exact public commits into ignored `.external/`; after installing the tools Python dependencies, `npm run bootstrap:pack` builds and byte-verifies the offline pack, and `npm run verify:offline` checks all resources without a network lookup. Never use moving `main`, private research or unavailable paths as hidden prerequisites. A full 65-stream library is **not** part of bootstrap: its historical review ZIP predates the owner-amended grammar and requires a newly qualified pinned artifact.
 
 **Owner direction recorded 2026-10-31 and 2026-11-02:** [Schema-driven authoring help, explicit hideable defaults, and offline regex/sample-data playground](docs/SCHEMA-DRIVEN-HELP-AND-PLAYGROUND.md) is now a required product acceptance contract; track implementation in [issue #7](https://github.com/vanderpol/scap-ng-vscode/issues/7). Persist editor-generated human-readable Test summaries in native `test_title` as specified in [issue #8](https://github.com/vanderpol/scap-ng-vscode/issues/8). Neither feature may fabricate scanner PASS/FAIL. Do not hard-code a competing documentation/default/enum registry.
 
@@ -85,28 +81,6 @@ Before coding, read this file, [SCAP-NG primer](docs/SCAP-NG-PRIMER.md), [editor
 The editor's **sole authoring grammar and examples** come from the exact canonical `scap-ng` schema commit and the matching, hash-verified small sample-data commit in `dependency-pins.json`. The historical library may be opened **only as explicitly user-selected legacy data**, labeled *historical / not current-schema qualified*. Never silently auto-import, repair, rewrite, normalize, or promote old corpus Tests to current examples. When a newly regenerated 65-stream library is available, require an explicit updated schema pin, schema-validation report, source/proof provenance, readable path and naming audit, and reviewed dependency change before integrating it into the editor sample library. See [evidence issue #1](https://github.com/vanderpol/scap-ng-evidence/issues/1).
 
 ## Canonical contracts and version pinning
-
-### Current authoring content input — owner-directed 2026-12-08
-
-For current content browsing and authoring qualification, use the public
-`vanderpol/scap-ng-content` release
-[`scap-ng-content-0.1.0-20261208-metadata`](https://github.com/vanderpol/scap-ng-content/releases/tag/scap-ng-content-0.1.0-20261208-metadata).
-Use its **authoring archive**, never the RI archive:
-
-- `scap-ng-content-authoring-0.1.0-20261208-metadata.tar.zst`
-- `full65-20261208-metadata-manifest.json`
-- release `checksums.txt`
-- Tools converter `scap-ng-tools@6661194a9bbca7b4227f452777d8da302f800165`
-- repository manifest source `scap-ng-content@4e098b0feba66e5c57b263a961d5150bdb260ab2`
-
-The pinned archive and manifest are recorded in `dependency-pins.json` and
-`docs/CURRENT-CONTENT-RELEASE-20261208.md`. Verify the archive checksum before
-indexing it. The release uses per-Benchmark paths of the form
-`authoring/<benchmark-id>/<benchmark-version>/`; the editor must keep those
-packages isolated when a root containing all 65 Benchmarks is selected. This
-content is authoring/conversion metadata only, not RI execution or SCC proof.
-Use `npm run bootstrap:content` for online materialization and
-`npm run verify:content:offline` for a fail-closed cached verification.
 
 - Canonical public source: [vanderpol/scap-ng](https://github.com/vanderpol/scap-ng/tree/2d983fcbd7b2367d567ca8ccc689a378d08905e4), especially the **flat** [0.4 schema directory](https://github.com/vanderpol/scap-ng/tree/2d983fcbd7b2367d567ca8ccc689a378d08905e4/schema), [schema README](https://github.com/vanderpol/scap-ng/blob/2d983fcbd7b2367d567ca8ccc689a378d08905e4/schema/README.md), [authoring vocabulary](https://github.com/vanderpol/scap-ng/blob/2d983fcbd7b2367d567ca8ccc689a378d08905e4/schema/authoring-vocabulary.en.json), [current examples](https://github.com/vanderpol/scap-ng/tree/2d983fcbd7b2367d567ca8ccc689a378d08905e4/examples) and [generated reference](https://github.com/vanderpol/scap-ng/blob/2d983fcbd7b2367d567ca8ccc689a378d08905e4/docs/generated/schema-reference.md).
 - Shared offline converter/authoring utilities and the [editor-pack export procedure](https://github.com/vanderpol/scap-ng-tools/blob/fc857c96bbb850168cc730e55d03e18d4ea895c7/docs/EDITOR-PACK-CUTOVER.md) live in public `vanderpol/scap-ng-tools`. The previous research repository is private and **must not** be required to build, test, or implement this extension.
