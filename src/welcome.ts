@@ -89,6 +89,7 @@ export class WelcomePanel {
   }
 
   private static attach(context: vscode.ExtensionContext, panel: any, getPack: () => boolean, build: WelcomeBuildInfo, getContext: () => WelcomeContextInfo) {
+    const api: any = vscode;
     this.panel = panel;
     panel.webview.html = html(getPack(), build, getContext());
     panel.webview.onDidReceiveMessage(async (message: any) => {
@@ -102,7 +103,7 @@ export class WelcomePanel {
         return;
       }
       try {
-        await vscode.commands.executeCommand(message.command, message.args);
+        await api.commands.executeCommand(message.command, message.args);
         panel.webview.postMessage({ type: 'result', ok: true, message: 'Command opened. This Home tab can remain open while you work.' });
       } catch (error) {
         panel.webview.postMessage({ type: 'result', ok: false, message: error instanceof Error ? error.message : String(error) });
