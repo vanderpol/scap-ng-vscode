@@ -3787,6 +3787,38 @@ export function activate(context: vscode.ExtensionContext) {
   const index = new WorkspaceIndex();
   const benchmarkState = contextState(context);
   const automationAnalysis = new Map<string, BenchmarkAutomationAnalysis>();
+  const automationAnalysisStateKey = 'scapNg.automationAnalysis';
+  const workspaceState: any = (context as any).workspaceState;
+  const invalidatedAutomationAnalysisCache = new Set<string>();
+  const automationAnalysisFingerprint = (selected: BenchmarkContextSummary) => sha256(JSON.stringify({
+    benchmark: [selected.benchmark.uri, selected.benchmark.id, selected.benchmark.version],
+    rules: selected.rules.map(rule => [rule.uri, rule.id, rule.automationStatus, rule.manualAssessmentId, rule.automationAssessmentId])
+  }));
+  const restoreAutomationAnalysis = (selected: BenchmarkContextSummary): BenchmarkAutomationAnalysis | undefined => {
+    if (invalidatedAutomationAnalysisCache.has(selected.key)) return undefined;
+    const stored = workspaceState?.get?.(automationAnalysisStateKey) as Record<string, any> | undefined;
+    const entry = stored?.[selected.key];
+    if (!entry || entry.fingerprint !== automationAnalysisFingerprint(selected) || entry.result?.state !== 'complete') return undefined;
+    const result = entry.result as BenchmarkAutomationAnalysis;
+    automationAnalysis.set(selected.key, result);
+    return result;
+  };
+  const persistAutomationAnalysis = (selected: BenchmarkContextSummary, result: BenchmarkAutomationAnalysis) => {
+    if (result.state !== 'complete') return;
+    invalidatedAutomationAnalysisCache.delete(selected.key);
+    const stored = (workspaceState?.get?.(automationAnalysisStateKey) as Record<string, any> | undefined) ?? {};
+    void workspaceState?.update?.(automationAnalysisStateKey, {
+      ...stored,
+      [selected.key]: { fingerprint: automationAnalysisFingerprint(selected), result }
+    }).catch?.(() => { /* cached analysis is an optimization, not authoring truth */ });
+  };
+  const forgetPersistedAutomationAnalysis = (key: string) => {
+    invalidatedAutomationAnalysisCache.add(key);
+    const stored = (workspaceState?.get?.(automationAnalysisStateKey) as Record<string, any> | undefined) ?? {};
+    if (!Object.hasOwn(stored, key)) return;
+    const next = { ...stored }; delete next[key];
+    void workspaceState?.update?.(automationAnalysisStateKey, next).catch?.(() => { /* best effort cache invalidation */ });
+  };
   const welcomeContextInfo = (): WelcomeContextInfo => {
     const contexts = benchmarkContexts(index, benchmarkState.importedRoots);
     const selected = benchmarkState.authoringMode === 'benchmark' ? benchmarkContextForKey(contexts, benchmarkState.activeKey) : undefined;
@@ -3811,7 +3843,7 @@ export function activate(context: vscode.ExtensionContext) {
       applicabilityCount: selected.applicabilityCount,
       conditionCount: selected.conditionCount,
       automation: selected.automation,
-      automationAnalysis: automationAnalysis.get(selected.key) ?? { state: 'not-run', likelyAutomatable: 0, likelyRuleUris: [], scanned: 0, total: selected.automation.needsAutomation },
+      automationAnalysis: automationAnalysis.get(selected.key) ?? restoreAutomationAnalysis(selected) ?? { state: 'not-run', likelyAutomatable: 0, likelyRuleUris: [], scanned: 0, total: selected.automation.needsAutomation },
       cachedReviewCount: cachedAiReviewBatches(context).reduce((count, batch) => count + batch.entries.length, 0)
     };
   };
@@ -3826,6 +3858,7 @@ export function activate(context: vscode.ExtensionContext) {
     const generation = (automationAnalysisGenerations.get(key) ?? 0) + 1;
     automationAnalysisGenerations.set(key, generation);
     automationAnalysis.delete(key);
+    forgetPersistedAutomationAnalysis(key);
     return generation;
   };
   const ensureBenchmarkAutomationAnalysis = async (force = false, expectedKey?: string): Promise<BenchmarkAutomationAnalysis | undefined> => {
@@ -3871,6 +3904,7 @@ export function activate(context: vscode.ExtensionContext) {
         // not let its pre-save result overwrite the newly invalidated state.
         if (automationAnalysisGenerations.get(selected.key) === generation) {
           automationAnalysis.set(selected.key, result);
+          persistAutomationAnalysis(selected, result);
           WelcomePanel.updateContext(welcomeContextInfo(), Boolean(pack));
         }
         return result;
@@ -4198,7 +4232,7 @@ export function activate(context: vscode.ExtensionContext) {
     if (activeAnalysis) { const cancellation = automationAnalysisCancellation.get(selected.key); if (cancellation) cancellation.requested = true; try { await activeAnalysis; } catch { /* refresh still rebuilds the selected package */ } }
     // Automation analysis is derived from the selected package. Preserve
     // analyses for every other indexed Benchmark when this package is rebuilt.
-    automationAnalysis.delete(selected.key);
+    invalidateBenchmarkAutomationAnalysis(selected.key);
     const refresh = () => refreshContentIndex(index, tree, api, indexDiagnostics, benchmarkState, selected.packagePath);
     try {
       const count = api.window.withProgress
@@ -4344,6 +4378,7 @@ export function activate(context: vscode.ExtensionContext) {
     if (result) await api.window.showInformationMessage(result.state === 'complete'
       ? `Automation analysis complete: ${result.likelyAutomatable} of ${result.total} Rules look promising for author review.`
       : `Automation analysis stopped after ${result.scanned} of ${result.total} Rules; results are incomplete. Manual Rule automation remains available.`);
+    else await api.window.showWarningMessage('Automation analysis did not start because the selected Benchmark is still being restored or is no longer indexed. Refresh Benchmark data, then restart analysis.');
   }));
   context.subscriptions.push(vscode.commands.registerCommand('scapNg.testRegex', (argument: any) => RegexTesterPanel.open(context, argument?.document ?? api.window.activeTextEditor?.document, pack, { useFirst: argument?.useFirst === true })));
   context.subscriptions.push(vscode.commands.registerCommand('scapNg.testObject', () => SampleObjectTesterPanel.open(context, api.window.activeTextEditor?.document, pack)));
