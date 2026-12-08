@@ -539,6 +539,10 @@ test('automation analysis reports progress and can be restarted without strandin
   assert.match(extensionSource, /WelcomePanel\.open\(context, \(\) => Boolean\(pack\), build, \(\) => \(\{ \.\.\.terminalContext, automationAnalysis: result \}\)\)/);
   assert.match(welcomeSource, /Keep this a real navigation link even before analysis completes/);
   assert.match(welcomeSource, /const stat=document\.createElement\('a'\)/);
+  assert.match(welcomeSource, /preservedAnalysis=currentContext\?\.automationAnalysis\?\.state==='complete'/);
+  assert.match(welcomeSource, /automation-analysis/);
+  assert.match(extensionSource, /analysisOverride\?: BenchmarkAutomationAnalysis/);
+  assert.match(extensionSource, /argument\?\.automationAnalysis/);
   assert.match(welcomeSource, /Restart analysis/);
   assert.match(welcomeSource, /Automation analysis failed/);
   assert.match(welcomeSource, /registerWebviewPanelSerializer/);
