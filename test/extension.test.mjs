@@ -522,6 +522,21 @@ test('Graphical Rule webview is syntax-safe and exposes the complete Rule/linkag
   assert.match(extensionSource, /height:100%;min-width:0;max-width:100%;overflow-y:auto;overflow-x:hidden/);
   assert.match(extensionSource, /@media\(max-width:760px\)/);
   assert.match(extensionSource, /grid-template-columns:minmax\(0,1fr\) minmax\(0,2fr\)/);
+  assert.match(extensionSource, /function structuredValue\(parent,value,update,depth=0,readonly=false\)/);
+  assert.match(extensionSource, /Structured controls edit nested Rule data without exposing raw YAML or JSON/);
+  assert.doesNotMatch(extensionSource, /control\.value=value===undefined\?'':JSON\.stringify\(value,null,2\)/);
+});
+
+test('automation analysis reports progress and can be restarted without stranding manual authoring', () => {
+  assert.match(extensionSource, /state: 'not-run' \| 'running' \| 'complete' \| 'partial'/);
+  assert.match(extensionSource, /await new Promise<void>\(resolve => setTimeout\(resolve, 0\)\)/);
+  assert.match(extensionSource, /automationAnalysisCancellation/);
+  assert.match(extensionSource, /if\s*\(!force\)\s*return running/);
+  assert.match(extensionSource, /cancellation\.requested = true/);
+  assert.match(extensionSource, /publishProgress/);
+  assert.match(welcomeSource, /Restart analysis/);
+  assert.match(welcomeSource, /manual Rule automation remains available/);
+  assert.doesNotMatch(welcomeSource, /data-command=\"scapNg\.analyzeBenchmarkAutomation\" disabled/);
 });
 
 test('Graphical Rule context shows inherited applicability from coverage without duplicating it into Rule YAML', () => {
