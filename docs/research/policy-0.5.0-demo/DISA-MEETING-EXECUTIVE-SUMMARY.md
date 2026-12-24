@@ -1,0 +1,69 @@
+# SCAP-NG 0.5.0 Policy Normalization — DISA discussion draft
+
+**Status:** research proposal; not normative, not DISA-approved, and not a compliance result.
+
+## Objective
+
+Reduce duplicated authoring and maintenance work across related STIGs while preserving
+source authority, platform-specific behavior, exceptions, signatures, and independent
+publication. The proposal adds an **optional 0.5.0 authoring/publication layer**; it
+does not change the 0.4.1 runtime contract or require Compass/SCC to understand Policy
+records.
+
+## Proposed model
+
+1. **Source requirements remain authoritative.** A source Rule, Assessment, benchmark,
+   version, discussion text, applicability condition, and provenance are retained.
+2. **Policy Elements express proposed common intent.** A candidate relationship links
+   source Rules; it does not erase or silently rewrite them.
+3. **Parameters are explicit.** Platform, product, version, scope, and organization
+   values are bound at publication time rather than inherited implicitly.
+4. **Exceptions are first-class.** Domain-controller, platform, product, and policy
+   differences remain visible and require review.
+5. **Publication compiles to independent 0.4.1-compatible Benchmarks.** Existing
+   signing, tailoring, Compass, SCC, and downstream ingestion continue to work without
+   a Policy resolver or network access.
+6. **Human/DISA adjudication is mandatory for equivalence.** Text similarity or shared
+   collection code is only a candidate signal.
+
+## Demonstrable value
+
+The editor prototype shows a Policy Element fan-out to Windows and Ubuntu source Rules,
+platform-specific Assessments, explicit parameters, an exception, provenance, review
+labels, and an in-memory change-impact preview. It intentionally does **not** claim
+that the candidate mappings are semantically equivalent or that the reported research
+counts equal labor savings.
+
+The fixture currently records the following research metrics from the pinned research
+receipt; these are briefing inputs, not independently requalified results:
+
+| Metric | Recorded value | Qualification boundary |
+| --- | ---: | --- |
+| Source Rules in research corpus | 9,257 | Reproduce from the exact Tools/source pins |
+| Candidate reuse percentage | 78.55% | Candidate structural similarity, not approved reuse |
+| Exact Assessment reuse | 761 | Verify definition and deduplication rules before use |
+| Demo Policy Elements | 2 | Small illustrative fixture |
+| Demo publications | 5 | Standalone publication fan-out preview |
+
+## Proposed pilot
+
+Start with a bounded, adjudicated slice: one Windows audit-policy family, one Linux
+password-policy family, and a deliberately difficult control set containing platform
+exceptions, different applicability, manual/organizational input, and near-duplicate
+wording. Produce both normalized candidates and independently compiled publications.
+
+The pilot succeeds only if it measures semantic precision, recall, false-merge rate,
+reviewer agreement, publication reproducibility, and runtime equivalence. It must not
+be judged by candidate count or estimated savings alone.
+
+## Decisions requested from DISA
+
+- Is an optional normalized policy/publication layer acceptable if source STIGs and
+  signed standalone publications remain authoritative?
+- What evidence is required to label two Rules equivalent, parameterized-equivalent,
+  or merely related?
+- Which version, platform, applicability, organizational-input, and exception
+  differences must prevent a merge?
+- What identifier and change-control model should survive publication and benchmark
+  updates?
+- Which pilot family and adjudicators should establish the gold set?
