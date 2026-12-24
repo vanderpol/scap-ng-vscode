@@ -91,7 +91,8 @@
     "onCommand:scapNg.openAiConfiguration",
     "onCommand:scapNg.openEditorOptions",
     "onCommand:scapNg.testAiAuthoring",
-    "onCommand:scapNg.openBatchReviewQueue"
+    "onCommand:scapNg.openBatchReviewQueue",
+    "onCommand:scapNg.openPolicyStudio"
   ],
   "contributes": {
     "commands": [
@@ -226,6 +227,10 @@
       {
         "command": "scapNg.openBatchReviewQueue",
         "title": "SCAP-NG: Review saved AI drafts"
+      },
+      {
+        "command": "scapNg.openPolicyStudio",
+        "title": "SCAP-NG: Open 0.5.0 Policy Studio (research)"
       }
     ],
     "viewsContainers": {

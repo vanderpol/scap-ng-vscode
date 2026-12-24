@@ -1,0 +1,37 @@
+# SCAP-NG 0.5.0 Policy Studio demonstration
+
+This directory contains a small, research-only normalized authoring fixture for
+an early DISA demonstration. It is intentionally **not** a SCAP-NG 0.4.1
+Benchmark, Assessment, production content release, or compliance result.
+
+Open the VS Code command **SCAP-NG: Open 0.5.0 Policy Studio (research)** to
+view it. The panel demonstrates:
+
+- a Policy Element linked to multiple source Rules;
+- platform-specific Assessment implementations;
+- parameterized candidates that are not silently merged;
+- an explicit publication exception; and
+- a proposed shared-text change preview showing affected versus unchanged
+  standalone Benchmark publications.
+
+The preview is in memory only. It does not rewrite YAML, invoke Compass, alter
+the active 0.4.1 pack, resolve Policy at runtime, or sign/publish content.
+The repository may be replaced with another JSON document using the panel's
+**Open normalized repository** action. It must use the deliberately small
+`scap-ng.policy-authoring/0.5.0-research` exchange format and include complete
+provenance and reference integrity.
+
+## Provenance
+
+- Research branch: `scap-ng-tools@codex/policy-050-normalization-research`
+- Research receipt: `9d212d6ad524e77088de6542ef1aae63932e04b2`
+- Source corpus pin: `543f06048a7a6b418649f45d8d3e9b6dc1d551b1`
+- The relationships shown are candidate or parameterized matches and require
+  human/DISA adjudication. They must not be presented as approved equivalence.
+
+## Proposed 0.5.0 boundary
+
+The eventual normalized layer should be optional and authoring/publication
+oriented. A compiler should materialize independent, self-contained Benchmark
+views so existing Compass, SCC, signing, tailoring, and downstream consumers
+continue to operate without a Policy resolver or network access.

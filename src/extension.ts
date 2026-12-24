@@ -34,6 +34,7 @@ import { effortPlanningSeconds, recommendCodexReasoningEffort, resolveCodexReaso
 import { configureSharedAiBatchConcurrency, runConcurrentStageBatch, runWithSharedAiBatchLimit, type BatchJob, type BatchStage } from './ai-batch.js';
 import { discoverCodexModels, runCodexLocal, testCodexLocal } from './codex-local.js';
 import { resolveStudioSearch } from './studio-search.js';
+import { PolicyStudioPanel } from './policy-studio.js';
 
 import { SCHEMA_BASE, SCHEMA_VERSION } from './schema-contract.js';
 import { validateNativeSemantics } from './native-semantic.js';
@@ -4065,6 +4066,7 @@ export function activate(context: vscode.ExtensionContext) {
     return saved;
   }));
   context.subscriptions.push(vscode.commands.registerCommand('scapNg.openWelcome', openWelcome));
+  context.subscriptions.push(vscode.commands.registerCommand('scapNg.openPolicyStudio', () => PolicyStudioPanel.open(context, api)));
   context.subscriptions.push(vscode.commands.registerCommand('scapNg.openBatchReviewQueue', async () => {
     const batches = cachedAiReviewBatches(context);
     if (!batches.length) { await api.window.showInformationMessage('There are no saved AI Assessment drafts waiting for review.'); return; }
