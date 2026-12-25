@@ -61,10 +61,18 @@ if (!schema) throw new Error('Pinned assessment schema is not present in the met
 // Keep the canonical source untouched for no-op preservation, but use a compact
 // equivalent fixture for completion mutations. The current examples deliberately
 // exercise block YAML, while these focused probes need stable inline anchors.
+const parsedSource = parseDocument(source).toJS();
+const sourceTest = Object.values(parsedSource?.assessment?.tests ?? {})[0];
+const sourceObject = sourceTest?.object;
+if (!sourceObject?.hive?.equals || !sourceObject?.key?.equals || !sourceObject?.name?.equals) {
+  throw new Error('Host probe source must contain a complete Windows registry Object');
+}
+const yamlQuoted = value => JSON.stringify(value);
+const probeObject = `      object: {hive: {equals: ${yamlQuoted(sourceObject.hive.equals)}}, key: {equals: ${yamlQuoted(sourceObject.key.equals)}}, name: {equals: ${yamlQuoted(sourceObject.name.equals)}}}\n`;
 const probeSource = source
-  .replace(/      object:\n[\s\S]*?(?=      require:)/, '      object: {hive: {equals: local_machine}, key: {equals: SOFTWARE\\\\Policies\\\\Microsoft\\\\Windows\\\\Personalization}, name: {equals: NoLockScreenSlideshow}}\n')
-  .replace(/        fields:\n[\s\S]*?(?=      reported_elements:)/, '        fields: {type: {equals: dword}, value: {equals: 1}}\n');
-const expectedEvaluateTests = Object.keys(parseDocument(source).toJS().assessment.tests);
+  .replace(/      object:[\s\S]*?(?=      require:)/, probeObject)
+  .replace(/        fields:[\s\S]*?(?=      reported_elements:)/, '        fields: {type: {equals: dword}, value: {equals: 1}}\n');
+const expectedEvaluateTests = Object.keys(parsedSource.assessment.tests);
 const multipleSource = readFileSync(canonicalInputs.multipleTests, 'utf8');
 const expectedMultipleEvaluateTests = Object.keys(parseDocument(multipleSource).toJS().assessment.tests);
 const scopedSource = multipleSource
@@ -190,14 +198,14 @@ const flowIncomplete = incomplete;
 const incompleteObject = probeSource.replace(/      object: \{[^\n]*\}\n/, '      object: {\n');
 const objectIncomplete = unique(incompleteObject, 'object');
 const traversalIncomplete = unique(incompleteObject, 'traversal');
-const selectorIncomplete = unique(probeSource.replace(/object: \{hive:.*?NoLockScreenSlideshow\}\}/, 'object: {hive: {'), 'selector');
-const hiveValueIncomplete = unique(probeSource.replace('object: {hive: {equals: local_machine}, key:', 'object: {hive: {equals: , key:'), 'hive-value');
+const selectorIncomplete = unique(probeSource.replace(/object: \{hive: \{equals: [^}]+\}, key: \{equals: [^}]+\}, name: \{equals: [^}]+\}\}/, 'object: {hive: {'), 'selector');
+const hiveValueIncomplete = unique(probeSource.replace(/object: \{hive: \{equals: [^}]+\},/, 'object: {hive: {equals: ,'), 'hive-value');
 const typeValueIncomplete = unique(probeSource.replace('fields: {type: {equals: dword}, value:', 'fields: {type: {equals: , value:'), 'type-value');
 const objectKeyIncomplete = unique(probeSource.replace('}, key:', '}, k:'), 'object-key');
 const objectNameIncomplete = unique(probeSource.replace('}, name:', '}, n:'), 'object-name');
 const fieldsIncomplete = unique(probeSource.replace('fields: {type: {equals: dword}, value: {equals: 1}}', 'fields: {'), 'fields');
 const invalid = unique(probeSource.replace('class: compliance', 'class: definitely-not-a-schema-value'), 'invalid');
-const deletedObject = unique(probeSource.replace('object: {hive: {equals: local_machine}, ', 'object: {'), 'deleted-object');
+const deletedObject = unique(probeSource.replace(/object: \{hive: \{equals: [^}]+\}, /, 'object: {'), 'deleted-object');
 const deletedRequire = unique(probeSource.replace(/      require:\n        item_requirement:.*\n        field_requirement:.*\n        fields: .*\n/, ''), 'deleted-require');
 const deletedItemRequirement = unique(probeSource.replace('        item_requirement: {items_found: one_or_more, items_satisfying: every}\n', ''), 'deleted-item-requirement');
 const deletedFieldRequirement = unique(probeSource.replace('        field_requirement: {values_found: one_or_more, values_matching: every}\n', ''), 'deleted-field-requirement');
