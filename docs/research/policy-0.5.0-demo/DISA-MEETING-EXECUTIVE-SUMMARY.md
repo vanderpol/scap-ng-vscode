@@ -96,3 +96,16 @@ The current defensible DISA answer is therefore **9,257 source Rule records and
 count unresolved pending adjudication**. The fresh 3,659-component graph is a challenge-only sensitivity result, not a savings claim. See the Tools report
 `INDEPENDENT-METRICS-VALIDATION-20261225.md` for methodology, false-match
 examples, and explicit holds.
+
+## Final pre-meeting research update
+
+The independent source adjudication of all 470 pending pairs produced 140 provisional
+consolidation opinions, 104 related-but-separate opinions, 202 incorrect-match
+opinions, and 24 insufficient-information opinions. This is an additional Codex
+opinion, not a human/DISA gold set. The high incorrect-match count is useful evidence
+that the pilot must require explicit adjudication rather than automatically trusting
+title, CCI, NIST, or structural similarity.
+
+The family sensitivity and simulated-release tables are in the metric ledger. The
+recommended meeting proposal remains an optional authoring/publication pilot; leave
+the 0.5.0 normative schema undecided pending a joint Linux/Windows gold-set pilot.

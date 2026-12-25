@@ -75,3 +75,24 @@ source Rule IDs, titles, NIST IDs, and Policy Element IDs, and excludes paramete
 applicability, severity, manual procedures, and matcher state. Actual labor savings,
 quarterly change reduction, precision, recall, false-merge rate, and reviewer agreement
 remain unmeasured.
+
+## Independent adjudication update — 2026-12-25
+
+A separate Codex-assisted source comparison evaluated all 470 pending review rows
+without executing the original matcher. It compared pinned XCCDF titles/discussions,
+embedded OVAL definition graphs, and OCIL procedures, retaining archive hashes and
+source Rule IDs for every opinion.
+
+| Opinion | Rows |
+| --- | ---: |
+| Identical requirement and implementation | 55 |
+| Equivalent requirement, different implementation | 8 |
+| Equivalent requirement, different parameters | 77 |
+| Related but independently maintained | 104 |
+| Incorrect match | 202 |
+| Insufficient information | 24 |
+
+The 140 provisional consolidation opinions are a review-fixture result only. The
+202 incorrect opinions demonstrate that structural and parameter similarity cannot
+be treated as semantic equivalence. See the full source-backed receipt in Tools:
+`reports/INDEPENDENT-ADJUDICATION-20261225.md`.
