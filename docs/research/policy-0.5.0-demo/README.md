@@ -24,7 +24,7 @@ provenance and reference integrity.
 ## Provenance
 
 - Research branch: `scap-ng-tools@codex/policy-050-independent-metrics-20261225`
-- Independent-metrics commit: `365bf938f9c38762f9c226a7be7c2f6804e4c01a`
+- Independent-metrics commit: `365bf931bf48cc562ddff20d84e2897b36c236cf`
 - Research receipt baseline: `9d212d6ad524e77088de6542ef1aae63932e04b2`
 - Source corpus pin: `543f06048a7a6b418649f45d8d3e9b6dc1d551b1`
 - The relationships shown are candidate or parameterized matches and require
