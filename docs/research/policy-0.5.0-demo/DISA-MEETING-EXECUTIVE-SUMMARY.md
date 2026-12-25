@@ -82,6 +82,7 @@ the retained v3 occurrences and found these candidate record populations:
 | Exact normalized-text seed plus held Rules | 8,075 | 1,182 / 12.77% |
 | Structural Assessment candidate graph | 4,967 | 4,290 / 46.34% |
 | Previously reported combined graph | 4,050 | 5,207 / 56.25% |
+| Fresh challenge-only reconstruction | 3,659 | 5,598 / 60.47% |
 
 Only the first row is an existing maintenance baseline. The other rows are
 research candidates, not approved semantic requirements. The reported 78.55%,
@@ -92,6 +93,6 @@ statistics, not validated reuse rates.
 
 The current defensible DISA answer is therefore **9,257 source Rule records and
 65 independent publications, with the eventual unique maintained requirement
-count unresolved pending adjudication**. See the Tools report
+count unresolved pending adjudication**. The fresh 3,659-component graph is a challenge-only sensitivity result, not a savings claim. See the Tools report
 `INDEPENDENT-METRICS-VALIDATION-20261225.md` for methodology, false-match
 examples, and explicit holds.

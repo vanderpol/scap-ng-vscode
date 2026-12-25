@@ -23,8 +23,9 @@ provenance and reference integrity.
 
 ## Provenance
 
-- Research branch: `scap-ng-tools@codex/policy-050-normalization-research`
-- Research receipt: `9d212d6ad524e77088de6542ef1aae63932e04b2`
+- Research branch: `scap-ng-tools@codex/policy-050-independent-metrics-20261225`
+- Independent-metrics commit: `abd53335729aac82426da3d50118252af2ff3325`
+- Research receipt baseline: `9d212d6ad524e77088de6542ef1aae63932e04b2`
 - Source corpus pin: `543f06048a7a6b418649f45d8d3e9b6dc1d551b1`
 - The relationships shown are candidate or parameterized matches and require
   human/DISA adjudication. They must not be presented as approved equivalence.

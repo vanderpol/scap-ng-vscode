@@ -49,7 +49,7 @@ The independent Tools receipt (`independent-metrics-20261225.json`) verified:
 - 65/65 source SHA-256 matches against the pinned manifest; and
 - 761 strict Assessment identities shared by multiple source Rules.
 
-It also corrected the interpretation of the candidate savings layers. The v3
+It also added a fresh challenge-only reconstruction and corrected the interpretation of the candidate savings layers. The v3
 `7,793 shared Rules` count starts from 10,945 Policy Elements, not 9,257 source
 Rules. Retaining the 282 source-only Rules gives 8,075 text-seed candidate
 records, not 7,793 maintained requirements.
@@ -68,7 +68,10 @@ for independent regeneration. Use the following sensitivity table instead:
 | Exact normalized text + held Rules | 8,075 | 1,182 / 12.77% | Candidate only |
 | Structural Assessment graph | 4,967 | 4,290 / 46.34% | High-risk candidate |
 | Historical combined graph | 4,050 | 5,207 / 56.25% | Not independently regenerated |
+| Fresh challenge-only graph | 3,659 | 5,598 / 60.47% | Deliberately simple sensitivity check; not semantic approval |
 
-All scenarios preserve 65 standalone publication views. Actual labor savings,
-quarterly change reduction, precision, recall, false-merge rate, and reviewer
-agreement remain unmeasured.
+All scenarios preserve 65 standalone publication views. The challenge-only result is a sensitivity analysis: it intentionally uses only normalized
+source Rule IDs, titles, NIST IDs, and Policy Element IDs, and excludes parameters,
+applicability, severity, manual procedures, and matcher state. Actual labor savings,
+quarterly change reduction, precision, recall, false-merge rate, and reviewer agreement
+remain unmeasured.
