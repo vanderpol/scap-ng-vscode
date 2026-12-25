@@ -1,0 +1,31 @@
+{
+  "format": "scap-ng.policy-authoring/0.5.0-research-challenge",
+  "status": "mechanical_screening_not_semantic_approval",
+  "source": {
+    "toolsCommit": "365bf931bf48cc562ddff20d84e2897b36c236cf",
+    "sourceCorpusCommit": "543f06048a7a6b418649f45d8d3e9b6dc1d551b1",
+    "mapping": "docs/research/policy-0.5.0/mapping/policy-rule-stig-map.yaml"
+  },
+  "transition": {
+    "old": "U_RHEL_9_V2R10_STIG_SCAP_1-4_Benchmark-enhancedV14-signed.zip",
+    "new": "U_RHEL_10_V1R1_STIG_SCAP_1-4_Benchmark-enhancedV1-signed.zip",
+    "oldRules": 445,
+    "newRules": 435,
+    "reportedInheritedUnchanged": 0,
+    "reportedParameterOrImplementationChange": 221,
+    "reportedNewOrUnmatchedNew": 214,
+    "reportedLegacyUnmatched": 224
+  },
+  "independentLayers": {
+    "rawAuthoredTitleKeys": { "old": 445, "new": 434, "shared": 0 },
+    "versionNeutralizedTitleKeys": { "shared": 120, "oldRows": 120, "newRows": 121, "method": "lowercase and replace release tokens RHEL 9/RHEL 10 with RHEL" },
+    "retainedPolicyElementIds": { "old": 863, "new": 840, "shared": 354, "qualification": "matcher-derived candidate signal" },
+    "strictAssessmentIds": { "old": 864, "new": 842, "shared": 0, "qualification": "exact technical identity; not policy intent" },
+    "assessmentMatchIds": { "old": 863, "new": 840, "shared": 354, "qualification": "implementation similarity signal; not merge approval" },
+    "sourceStatus": {
+      "old": { "converted": 419, "manual_only": 26 },
+      "new": { "converted": 409, "manual_only": 25, "blocked": 1 }
+    }
+  },
+  "interpretation": "Zero strict unchanged is explained by the complete unchanged predicate, which requires exact wording and strict Assessment identity. It does not establish zero shared policy intent. The 120 normalized-title and 354 retained-ID signals require source-owner adjudication."
+}

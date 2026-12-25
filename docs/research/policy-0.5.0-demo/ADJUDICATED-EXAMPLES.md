@@ -93,6 +93,8 @@ Assessment identity. A version-only title change can exclude a requirement from
 that bucket, while regenerated or platform-specific Assessment IDs can exclude
 it again.
 
+The machine-readable calculation is `RHEL9-RHEL10-CHALLENGE-20261225.json`.
+
 The proposed normalized model should expose these as separate fields:
 
 - policy intent candidate;
