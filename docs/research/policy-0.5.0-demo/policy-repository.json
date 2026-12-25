@@ -1,0 +1,218 @@
+{
+  "format": "scap-ng.policy-authoring/0.5.0-research",
+  "status": "proposed_not_normative",
+  "provenance": {
+    "researchCommit": "9d212d6ad524e77088de6542ef1aae63932e04b2",
+    "sourceCommit": "543f06048a7a6b418649f45d8d3e9b6dc1d551b1",
+    "sourceDescription": "Small editor demonstration extracted from the 65-STIG research crosswalk. Candidate relationships remain review-labelled and are not DISA-approved."
+  },
+  "metrics": {
+    "policyElementCount": 2,
+    "ruleCount": 3,
+    "assessmentCount": 3,
+    "publicationCount": 5,
+    "sourceRuleCount": 9257,
+    "candidateReusePercent": 78.55,
+    "exactAssessmentReuse": 761
+  },
+  "policyElements": [
+    {
+      "id": "pe-windows-audit-process-creation",
+      "title": "Audit process creation successes",
+      "proposedText": "The system must be configured to audit Detailed Tracking - Process Creation successes.",
+      "reviewStatus": "candidate",
+      "rationale": "Structural Assessment candidate across Windows publication families; final policy equivalence requires human adjudication.",
+      "sourceRefs": [
+        {
+          "benchmark": "U_MS_Windows_10_V3R7_STIG_SCAP_1-4_Benchmark-enhancedV18-signed.zip",
+          "ruleId": "SV-220754r1051026",
+          "title": "The system must be configured to audit Detailed Tracking - Process Creation successes."
+        },
+        {
+          "benchmark": "U_MS_Windows_11_V2R11_STIG_SCAP_1-4_Benchmark-enhancedV19-signed.zip",
+          "ruleId": "SV-253312r1051048",
+          "title": "The system must be configured to audit Detailed Tracking - Process Creation successes."
+        },
+        {
+          "benchmark": "U_MS_Windows_2012_and_2012_R2_DC_V3R6_STIG_SCAP_1-4_Benchmark-enhancedV14-signed.zip",
+          "ruleId": "SV-226092r794343",
+          "title": "The system must be configured to audit Detailed Tracking - Process Creation successes."
+        },
+        {
+          "benchmark": "U_MS_Windows_2012_and_2012_R2_MS_V3R6_STIG_SCAP_1-4_Benchmark-enhancedV14-signed.zip",
+          "ruleId": "SV-225281r569185",
+          "title": "The system must be configured to audit Detailed Tracking - Process Creation successes."
+        }
+      ]
+    },
+    {
+      "id": "pe-password-lifetime",
+      "title": "Password lifetime requirement",
+      "proposedText": "The operating system must enforce the approved maximum password lifetime for new and existing accounts.",
+      "reviewStatus": "candidate_with_parameter",
+      "rationale": "Demonstrates a shared policy intent with explicit platform-specific parameter bindings, not implicit inheritance.",
+      "sourceRefs": [
+        {
+          "benchmark": "U_CAN_Ubuntu_18-04_LTS_V2R12_STIG_SCAP_1-4_Benchmark-enhancedV17-signed.zip",
+          "ruleId": "SV-219179r982200",
+          "title": "The Ubuntu operating system must enforce a 60-day maximum password lifetime restriction."
+        },
+        {
+          "benchmark": "U_CAN_Ubuntu_18-04_LTS_V2R12_STIG_SCAP_1-4_Benchmark-enhancedV17-signed.zip",
+          "ruleId": "SV-219178r982188",
+          "title": "The Ubuntu operating system must enforce a 24 hours/1 day minimum password lifetime."
+        }
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "rule-windows-audit-process-creation",
+      "title": "Audit process creation successes",
+      "policyElementId": "pe-windows-audit-process-creation",
+      "sourceRuleIds": [
+        "SV-220754r1051026",
+        "SV-253312r1051048",
+        "SV-226092r794343",
+        "SV-225281r569185"
+      ],
+      "reviewStatus": "candidate_structural_match",
+      "assessmentIds": [
+        "assessment-windows-audit-process-creation"
+      ],
+      "publicationIds": [
+        "windows-10",
+        "windows-11",
+        "windows-2012-dc",
+        "windows-2012-member"
+      ]
+    },
+    {
+      "id": "rule-ubuntu-password-lifetime-max",
+      "title": "Maximum password lifetime",
+      "policyElementId": "pe-password-lifetime",
+      "sourceRuleIds": [
+        "SV-219179r982200"
+      ],
+      "reviewStatus": "parameterized_candidate",
+      "assessmentIds": [
+        "assessment-ubuntu-password-lifetime"
+      ],
+      "publicationIds": [
+        "ubuntu-18"
+      ],
+      "parameter": {
+        "name": "maximum_days",
+        "values": [
+          "60"
+        ]
+      }
+    },
+    {
+      "id": "rule-ubuntu-password-lifetime-min",
+      "title": "Minimum password lifetime",
+      "policyElementId": "pe-password-lifetime",
+      "sourceRuleIds": [
+        "SV-219178r982188"
+      ],
+      "reviewStatus": "separate_rule_review_required",
+      "assessmentIds": [
+        "assessment-ubuntu-password-lifetime"
+      ],
+      "publicationIds": [
+        "ubuntu-18"
+      ],
+      "parameter": {
+        "name": "minimum_days",
+        "values": [
+          "1"
+        ]
+      }
+    }
+  ],
+  "assessments": [
+    {
+      "id": "assessment-windows-audit-process-creation",
+      "title": "Windows audit policy: Detailed Tracking / Process Creation successes",
+      "platform": "Windows 10/11/Server",
+      "capability": "windows.auditeventpolicysubcategories",
+      "sourceAssessmentId": "shared-assessment-48bc7b998fa88d13eb42b0597ff14223",
+      "reviewStatus": "candidate_structural_match",
+      "parameters": {
+        "subcategory": "Process Creation",
+        "success": "true"
+      }
+    },
+    {
+      "id": "assessment-ubuntu-password-lifetime",
+      "title": "Linux password lifetime collection",
+      "platform": "Ubuntu",
+      "capability": "linux.shadow",
+      "sourceAssessmentId": "research-assessment-ubuntu-password-lifetime",
+      "reviewStatus": "platform_implementation_candidate",
+      "parameters": {
+        "source": "/etc/login.defs"
+      }
+    },
+    {
+      "id": "assessment-windows-audit-process-creation-exception",
+      "title": "Windows audit policy exception review",
+      "platform": "Windows Server 2025 DC",
+      "capability": "windows.auditeventpolicysubcategories",
+      "sourceAssessmentId": "research-exception-windows-server-2025-dc",
+      "reviewStatus": "explicit_exception",
+      "parameters": {
+        "scope": "domain-controller-policy-review"
+      }
+    }
+  ],
+  "publications": [
+    {
+      "id": "windows-10",
+      "title": "Windows 10 STIG",
+      "platform": "Windows",
+      "version": "V3R7",
+      "ruleIds": [
+        "rule-windows-audit-process-creation"
+      ]
+    },
+    {
+      "id": "windows-11",
+      "title": "Windows 11 STIG",
+      "platform": "Windows",
+      "version": "V2R11",
+      "ruleIds": [
+        "rule-windows-audit-process-creation"
+      ]
+    },
+    {
+      "id": "windows-2012-dc",
+      "title": "Windows Server 2012/2012 R2 Domain Controller STIG",
+      "platform": "Windows",
+      "version": "V3R6",
+      "ruleIds": [
+        "rule-windows-audit-process-creation"
+      ],
+      "exception": "Domain-controller policy review remains an explicit publication exception."
+    },
+    {
+      "id": "windows-2012-member",
+      "title": "Windows Server 2012/2012 R2 Member Server STIG",
+      "platform": "Windows",
+      "version": "V3R6",
+      "ruleIds": [
+        "rule-windows-audit-process-creation"
+      ]
+    },
+    {
+      "id": "ubuntu-18",
+      "title": "Ubuntu 18.04 LTS STIG",
+      "platform": "Ubuntu",
+      "version": "V2R12",
+      "ruleIds": [
+        "rule-ubuntu-password-lifetime-max",
+        "rule-ubuntu-password-lifetime-min"
+      ]
+    }
+  ]
+}

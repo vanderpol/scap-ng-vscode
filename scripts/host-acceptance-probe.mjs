@@ -58,7 +58,21 @@ const canonicalInputs = {
 const schema = pack.manifest.resources.find(resource => resource.kind === 'schema' && resource.uri.endsWith('/assessment.schema.json'));
 if (!schema) throw new Error('Pinned assessment schema is not present in the metadata pack');
 
-const expectedEvaluateTests = Object.keys(parseDocument(source).toJS().assessment.tests);
+// Keep the canonical source untouched for no-op preservation, but use a compact
+// equivalent fixture for completion mutations. The current examples deliberately
+// exercise block YAML, while these focused probes need stable inline anchors.
+const parsedSource = parseDocument(source).toJS();
+const sourceTest = Object.values(parsedSource?.assessment?.tests ?? {})[0];
+const sourceObject = sourceTest?.object;
+if (!sourceObject?.hive?.equals || !sourceObject?.key?.equals || !sourceObject?.name?.equals) {
+  throw new Error('Host probe source must contain a complete Windows registry Object');
+}
+const yamlQuoted = value => JSON.stringify(value);
+const probeObject = `      object: {hive: {equals: ${yamlQuoted(sourceObject.hive.equals)}}, key: {equals: ${yamlQuoted(sourceObject.key.equals)}}, name: {equals: ${yamlQuoted(sourceObject.name.equals)}}}\n`;
+const probeSource = source
+  .replace(/      object:[\s\S]*?(?=      require:)/, probeObject)
+  .replace(/        fields:[\s\S]*?(?=      reported_elements:)/, '        fields: {type: {equals: dword}, value: {equals: 1}}\n');
+const expectedEvaluateTests = Object.keys(parsedSource.assessment.tests);
 const multipleSource = readFileSync(canonicalInputs.multipleTests, 'utf8');
 const expectedMultipleEvaluateTests = Object.keys(parseDocument(multipleSource).toJS().assessment.tests);
 const scopedSource = multipleSource
@@ -166,7 +180,7 @@ const blankCapabilityDocument = join(workspace, 'blank-capability.assessment.yam
 const variableDocument = join(workspace, 'variable-expressions.assessment.yaml');
 const typingDocument = join(workspace, 'typing.assessment.yaml');
 const unique = (text, suffix) => text.replace('windows-server-2025-shows-on-lock-screen-sv-278080-assessment', `host-probe-${suffix}-assessment`);
-const incomplete = source
+const incomplete = probeSource
   .replace('mode: automated', 'mode: ')
   .replace('class: compliance', 'class: ')
   .replace('capability: windows.registry', 'capability: ')
@@ -178,26 +192,30 @@ const blockIncomplete = incomplete
   .replace('item_requirement: {items_found: , items_satisfying: }', 'item_requirement:\n          items_found:\n          items_satisfying:')
   .replace('field_requirement: {values_found: , values_matching: }', 'field_requirement:\n          values_found:\n          values_matching:');
 const flowIncomplete = incomplete;
-const objectIncomplete = unique(source.replace(/object: \{hive:.*?NoLockScreenSlideshow\}\}/, 'object: {'), 'object');
-const traversalIncomplete = unique(source.replace(/object: \{hive:.*?NoLockScreenSlideshow\}\}/, 'object: {'), 'traversal');
-const selectorIncomplete = unique(source.replace(/object: \{hive:.*?NoLockScreenSlideshow\}\}/, 'object: {hive: {'), 'selector');
-const hiveValueIncomplete = unique(source.replace('object: {hive: {equals: local_machine}, key:', 'object: {hive: {equals: , key:'), 'hive-value');
-const typeValueIncomplete = unique(source.replace('fields: {type: {equals: dword}, value:', 'fields: {type: {equals: , value:'), 'type-value');
-const objectKeyIncomplete = unique(source.replace('}, key:', '}, k:'), 'object-key');
-const objectNameIncomplete = unique(source.replace('}, name:', '}, n:'), 'object-name');
-const fieldsIncomplete = unique(source.replace('fields: {type: {equals: dword}, value: {equals: 1}}', 'fields: {'), 'fields');
-const invalid = unique(source.replace('class: compliance', 'class: definitely-not-a-schema-value'), 'invalid');
-const deletedObject = unique(source.replace('object: {hive: {equals: local_machine}, ', 'object: {'), 'deleted-object');
-const deletedRequire = unique(source.replace(/      require:\n        item_requirement:.*\n        field_requirement:.*\n        fields: .*\n/, ''), 'deleted-require');
-const deletedItemRequirement = unique(source.replace('        item_requirement: {items_found: one_or_more, items_satisfying: every}\n', ''), 'deleted-item-requirement');
-const deletedFieldRequirement = unique(source.replace('        field_requirement: {values_found: one_or_more, values_matching: every}\n', ''), 'deleted-field-requirement');
-const deletedFields = unique(source.replace('        fields: {type: {equals: dword}, value: {equals: 1}}\n', ''), 'deleted-fields');
-const blankObject = unique(source.replace(/^      object:.*$/m, '      '), 'blank-object');
-const blankRequire = unique(source.replace('      require:\n', '      \n'), 'blank-require');
-const blankItemRequirement = unique(source.replace('        item_requirement: {items_found: one_or_more, items_satisfying: every}', '        '), 'blank-item-requirement');
-const blankFieldRequirement = unique(source.replace('        field_requirement: {values_found: one_or_more, values_matching: every}', '        '), 'blank-field-requirement');
-const blankFields = unique(source.replace('        fields: {type: {equals: dword}, value: {equals: 1}}', '        '), 'blank-fields');
-const blankCapability = unique(source.replace('      capability: windows.registry', '      '), 'blank-capability');
+// The canonical fixture uses a block Object mapping. Remove the whole mapping
+// through the next sibling rather than assuming an inline representation; this
+// keeps the host probe valid as examples evolve between equivalent YAML styles.
+const incompleteObject = probeSource.replace(/      object: \{[^\n]*\}\n/, '      object: {\n');
+const objectIncomplete = unique(incompleteObject, 'object');
+const traversalIncomplete = unique(incompleteObject, 'traversal');
+const selectorIncomplete = unique(probeSource.replace(/object: \{hive: \{equals: [^}]+\}, key: \{equals: [^}]+\}, name: \{equals: [^}]+\}\}/, 'object: {hive: {'), 'selector');
+const hiveValueIncomplete = unique(probeSource.replace(/object: \{hive: \{equals: [^}]+\},/, 'object: {hive: {equals: ,'), 'hive-value');
+const typeValueIncomplete = unique(probeSource.replace('fields: {type: {equals: dword}, value:', 'fields: {type: {equals: , value:'), 'type-value');
+const objectKeyIncomplete = unique(probeSource.replace('}, key:', '}, k:'), 'object-key');
+const objectNameIncomplete = unique(probeSource.replace('}, name:', '}, n:'), 'object-name');
+const fieldsIncomplete = unique(probeSource.replace('fields: {type: {equals: dword}, value: {equals: 1}}', 'fields: {'), 'fields');
+const invalid = unique(probeSource.replace('class: compliance', 'class: definitely-not-a-schema-value'), 'invalid');
+const deletedObject = unique(probeSource.replace(/object: \{hive: \{equals: [^}]+\}, /, 'object: {'), 'deleted-object');
+const deletedRequire = unique(probeSource.replace(/      require:\n        item_requirement:.*\n        field_requirement:.*\n        fields: .*\n/, ''), 'deleted-require');
+const deletedItemRequirement = unique(probeSource.replace('        item_requirement: {items_found: one_or_more, items_satisfying: every}\n', ''), 'deleted-item-requirement');
+const deletedFieldRequirement = unique(probeSource.replace('        field_requirement: {values_found: one_or_more, values_matching: every}\n', ''), 'deleted-field-requirement');
+const deletedFields = unique(probeSource.replace('        fields: {type: {equals: dword}, value: {equals: 1}}\n', ''), 'deleted-fields');
+const blankObject = unique(probeSource.replace(/^      object:.*$/m, '      '), 'blank-object');
+const blankRequire = unique(probeSource.replace('      require:\n', '      \n'), 'blank-require');
+const blankItemRequirement = unique(probeSource.replace('        item_requirement: {items_found: one_or_more, items_satisfying: every}', '        '), 'blank-item-requirement');
+const blankFieldRequirement = unique(probeSource.replace('        field_requirement: {values_found: one_or_more, values_matching: every}', '        '), 'blank-field-requirement');
+const blankFields = unique(probeSource.replace('        fields: {type: {equals: dword}, value: {equals: 1}}', '        '), 'blank-fields');
+const blankCapability = unique(probeSource.replace('      capability: windows.registry', '      '), 'blank-capability');
 writeFileSync(validDocument, source);
 writeFileSync(blockDocument, unique(blockIncomplete, 'block'));
 writeFileSync(flowDocument, unique(flowIncomplete, 'flow'));
@@ -307,7 +325,10 @@ exports.activate=()=>setTimeout(async()=>{try{
  const variableLine=variableDoc.getText().split(/\\r?\\n/).findIndex(line=>/^\\s+-\\s*$/.test(line));
  const variableCompletions=await completion(vscode.Uri.file(files.variableDocument),{line:variableLine,character:variableDoc.lineAt(variableLine).text.length});
  const blockCompletions={},flowCompletions={};for(const point of checks.block)blockCompletions[point.key]=await completion(block,point);for(const point of checks.flow)flowCompletions[point.key]=await completion(flow,point);
- const objectPoint={line:objectDoc.getText().split(/\\r?\\n/).findIndex(line=>line.includes('object: {')),character:objectDoc.getText().split(/\\r?\\n/).find(line=>line.includes('object: {')).length};
+ const objectLines=objectDoc.getText().split(/\\r?\\n/);
+ const objectLine=objectLines.findIndex(line=>/^\\s*object:\\s*(?:\\{|$)/.test(line));
+ if (objectLine < 0) throw new Error('Object completion fixture has no Object mapping');
+ const objectPoint={line:objectLine,character:objectLines[objectLine].length};
  const objectCompletions=await completion(object,objectPoint);
  const selectorLine=selectorDoc.getText().split(/\\r?\\n/).findIndex(line=>line.includes('object: {hive: {'));
  const selectorPoint={line:selectorLine,character:selectorDoc.lineAt(selectorLine).text.length};
@@ -340,8 +361,10 @@ exports.activate=()=>setTimeout(async()=>{try{
  const fieldsPoint={line:fieldsLine,character:fieldsDoc.lineAt(fieldsLine).text.length};
  const requireFieldCompletions=await completion(fields,fieldsPoint);
  const objectInsertion=await insert(object,objectPoint,'hive');
- const traversalLine=traversalDoc.getText().split(/\\r?\\n/).findIndex(line=>line.includes('object: {'));
- const traversalPoint={line:traversalLine,character:traversalDoc.lineAt(traversalLine).text.length};
+ const traversalLines=traversalDoc.getText().split(/\\r?\\n/);
+ const traversalLine=traversalLines.findIndex(line=>/^\\s*object:\\s*(?:\\{|$)/.test(line));
+ if (traversalLine < 0) throw new Error('Traversal completion fixture has no Object mapping');
+ const traversalPoint={line:traversalLine,character:traversalLines[traversalLine].length};
  const traversalInsertion=await insert(vscode.Uri.file(files.traversalDocument),traversalPoint,'traversal');
  const requireFieldInsertion=await insert(fields,fieldsPoint,expectedRequireFields[0]);
  const typingLine=typingDoc.getText().split(/\\r?\\n/).findIndex(line=>line.includes('class: c'));
@@ -363,6 +386,15 @@ exports.activate=()=>setTimeout(async()=>{try{
  const multipleUnixObjectCompletions=await completion(scopedUri,{line:scopedObjectLines[1].index,character:scopedDoc.lineAt(scopedObjectLines[1].index).text.length});
  const validDiagnostics=hostDiagnostics(valid),invalidDiagnostics=hostDiagnostics(invalid),schemaResolutionWarnings=hostResolverWarnings(valid);
  const schemas=vscode.workspace.getConfiguration('yaml').get('schemas');
+ let policyStudio;
+ if (process.env.SCAP_NG_OPEN_POLICY_STUDIO === '1') {
+  const available=(await vscode.commands.getCommands(true)).includes('scapNg.openPolicyStudio');
+  if (!available) throw new Error('0.5.0 Policy Studio command is not registered in the real VS Code host');
+  await vscode.commands.executeCommand('scapNg.openPolicyStudio');
+  await new Promise(resolve=>setTimeout(resolve,1000));
+  const tabs=vscode.window.tabGroups.all.flatMap(group=>group.tabs).map(tab=>({label:tab.label,active:tab.isActive,inputType:tab.input?.constructor?.name||''}));
+  policyStudio={opened:true,registered:available,tabs};
+ }
  let graphicalLifecycle;
  if (process.env.SCAP_NG_OPEN_GRAPHICAL === '1') {
   await vscode.commands.executeCommand('vscode.openWith', valid, 'scapNg.assessment', { viewColumn: vscode.ViewColumn.One, preserveFocus: false, preview: false }); await new Promise(resolve=>setTimeout(resolve, 1500));
@@ -375,7 +407,7 @@ exports.activate=()=>setTimeout(async()=>{try{
    graphicalLifecycle = { applied, baselineSha256: require('crypto').createHash('sha256').update(before).digest('hex'), changedSha256: require('crypto').createHash('sha256').update(changed).digest('hex'), before, changed, reopened, undoText, redoText, objectEdited: changed.includes('hive: {equals: current_user}'), requireEdited: changed.includes('value: {equals: 2}'), changedRanges: [[objectStart, objectStart + objectOld.length], [requireStart + requireOld.indexOf('1'), requireStart + requireOld.indexOf('1') + 1]] };
   }
  }
- fs.writeFileSync(${JSON.stringify(output)},JSON.stringify({extensionSource:${JSON.stringify(useInstalled ? 'installed-vsix' : 'development-checkout')},languageId:validDoc.languageId,defaultOpen,variableCompletions,evaluateCompletions,multipleEvaluateCompletions,multipleRegistryObjectCompletions,multipleUnixObjectCompletions,yamlStatus,unrelatedStatus,sourcePreserved:validDoc.getText()===expectedSource,redhatYaml:Boolean(vscode.extensions.getExtension('redhat.vscode-yaml')),blockCompletions,flowCompletions,blankCompletions,objectCompletions,requireBlockInsertion,traversalInsertion,hiveOperators,hiveValues,hiveOperatorInsertion,typeValues,typeValueInsertion,missingObject,missingRequire,missingItemRequirement,missingFieldRequirement,missingFields,objectKeyCompletions,objectNameCompletions,requireFieldCompletions,objectInsertion,objectKeyInsertion,objectNameInsertion,requireFieldInsertion,naturalTyping,prefixInsertion,canonicalReceipts,insertion,hoverCount:hover?.length||0,hoverText:hoverText(hover),validDiagnostics,invalidDiagnostics,schemaResolutionWarnings,schemaAssociations:schemas,graphicalLifecycle},null,2));
+ fs.writeFileSync(${JSON.stringify(output)},JSON.stringify({extensionSource:${JSON.stringify(useInstalled ? 'installed-vsix' : 'development-checkout')},languageId:validDoc.languageId,defaultOpen,variableCompletions,evaluateCompletions,multipleEvaluateCompletions,multipleRegistryObjectCompletions,multipleUnixObjectCompletions,yamlStatus,unrelatedStatus,sourcePreserved:validDoc.getText()===expectedSource,redhatYaml:Boolean(vscode.extensions.getExtension('redhat.vscode-yaml')),blockCompletions,flowCompletions,blankCompletions,objectCompletions,requireBlockInsertion,traversalInsertion,hiveOperators,hiveValues,hiveOperatorInsertion,typeValues,typeValueInsertion,missingObject,missingRequire,missingItemRequirement,missingFieldRequirement,missingFields,objectKeyCompletions,objectNameCompletions,requireFieldCompletions,objectInsertion,objectKeyInsertion,objectNameInsertion,requireFieldInsertion,naturalTyping,prefixInsertion,canonicalReceipts,insertion,hoverCount:hover?.length||0,hoverText:hoverText(hover),policyStudio,validDiagnostics,invalidDiagnostics,schemaResolutionWarnings,schemaAssociations:schemas,graphicalLifecycle},null,2));
  if (process.env.SCAP_NG_KEEP_HOST === '1') await new Promise(() => {}); else await vscode.commands.executeCommand('workbench.action.closeWindow');
  }catch(error){fs.writeFileSync(${JSON.stringify(output)},JSON.stringify({error:String(error),stack:error.stack},null,2));}},${hostDelay});`;
 // A fresh host does not necessarily auto-activate an installed VSIX before
@@ -421,6 +453,7 @@ assertSet(receipt.multipleEvaluateCompletions, expectedMultipleEvaluateTests, 'n
 if (!receipt.defaultOpen?.nativeTextEditor || receipt.defaultOpen?.languageId !== 'yaml') failures.push('recognized Assessment did not open in the native YAML editor by default');
 if (!receipt.yamlStatus?.visible || !['healthy','partial'].includes(receipt.yamlStatus?.state) || (receipt.yamlStatus?.state === 'partial' && !receipt.schemaResolutionWarnings?.length) || !receipt.yamlStatus?.associationPresent || receipt.yamlStatus?.schemaVersion !== '0.4.1' || !receipt.yamlStatus?.packPath) failures.push('SCAP-NG status did not report a verified pinned Assessment');
 if (receipt.unrelatedStatus !== undefined) failures.push('SCAP-NG status remained visible for ordinary YAML');
+if (process.env.SCAP_NG_OPEN_POLICY_STUDIO === '1' && (!receipt.policyStudio?.opened || !receipt.policyStudio?.registered)) failures.push('0.5.0 Policy Studio command did not execute in the real VS Code host');
 const testMissingAfter = (...present) => expectedTestProperties.filter(value => !present.includes(value));
 const requirementMissingAfter = (...present) => expectedRequirementProperties.filter(value => !present.includes(value));
 assertSet(receipt.blankCompletions?.object, testMissingAfter('test_title','capability','require','reported_elements'), 'blank object mapping');
