@@ -386,6 +386,15 @@ exports.activate=()=>setTimeout(async()=>{try{
  const multipleUnixObjectCompletions=await completion(scopedUri,{line:scopedObjectLines[1].index,character:scopedDoc.lineAt(scopedObjectLines[1].index).text.length});
  const validDiagnostics=hostDiagnostics(valid),invalidDiagnostics=hostDiagnostics(invalid),schemaResolutionWarnings=hostResolverWarnings(valid);
  const schemas=vscode.workspace.getConfiguration('yaml').get('schemas');
+ let policyStudio;
+ if (process.env.SCAP_NG_OPEN_POLICY_STUDIO === '1') {
+  const available=(await vscode.commands.getCommands(true)).includes('scapNg.openPolicyStudio');
+  if (!available) throw new Error('0.5.0 Policy Studio command is not registered in the real VS Code host');
+  await vscode.commands.executeCommand('scapNg.openPolicyStudio');
+  await new Promise(resolve=>setTimeout(resolve,1000));
+  const tabs=vscode.window.tabGroups.all.flatMap(group=>group.tabs).map(tab=>({label:tab.label,active:tab.isActive,inputType:tab.input?.constructor?.name||''}));
+  policyStudio={opened:true,registered:available,tabs};
+ }
  let graphicalLifecycle;
  if (process.env.SCAP_NG_OPEN_GRAPHICAL === '1') {
   await vscode.commands.executeCommand('vscode.openWith', valid, 'scapNg.assessment', { viewColumn: vscode.ViewColumn.One, preserveFocus: false, preview: false }); await new Promise(resolve=>setTimeout(resolve, 1500));
@@ -398,7 +407,7 @@ exports.activate=()=>setTimeout(async()=>{try{
    graphicalLifecycle = { applied, baselineSha256: require('crypto').createHash('sha256').update(before).digest('hex'), changedSha256: require('crypto').createHash('sha256').update(changed).digest('hex'), before, changed, reopened, undoText, redoText, objectEdited: changed.includes('hive: {equals: current_user}'), requireEdited: changed.includes('value: {equals: 2}'), changedRanges: [[objectStart, objectStart + objectOld.length], [requireStart + requireOld.indexOf('1'), requireStart + requireOld.indexOf('1') + 1]] };
   }
  }
- fs.writeFileSync(${JSON.stringify(output)},JSON.stringify({extensionSource:${JSON.stringify(useInstalled ? 'installed-vsix' : 'development-checkout')},languageId:validDoc.languageId,defaultOpen,variableCompletions,evaluateCompletions,multipleEvaluateCompletions,multipleRegistryObjectCompletions,multipleUnixObjectCompletions,yamlStatus,unrelatedStatus,sourcePreserved:validDoc.getText()===expectedSource,redhatYaml:Boolean(vscode.extensions.getExtension('redhat.vscode-yaml')),blockCompletions,flowCompletions,blankCompletions,objectCompletions,requireBlockInsertion,traversalInsertion,hiveOperators,hiveValues,hiveOperatorInsertion,typeValues,typeValueInsertion,missingObject,missingRequire,missingItemRequirement,missingFieldRequirement,missingFields,objectKeyCompletions,objectNameCompletions,requireFieldCompletions,objectInsertion,objectKeyInsertion,objectNameInsertion,requireFieldInsertion,naturalTyping,prefixInsertion,canonicalReceipts,insertion,hoverCount:hover?.length||0,hoverText:hoverText(hover),validDiagnostics,invalidDiagnostics,schemaResolutionWarnings,schemaAssociations:schemas,graphicalLifecycle},null,2));
+ fs.writeFileSync(${JSON.stringify(output)},JSON.stringify({extensionSource:${JSON.stringify(useInstalled ? 'installed-vsix' : 'development-checkout')},languageId:validDoc.languageId,defaultOpen,variableCompletions,evaluateCompletions,multipleEvaluateCompletions,multipleRegistryObjectCompletions,multipleUnixObjectCompletions,yamlStatus,unrelatedStatus,sourcePreserved:validDoc.getText()===expectedSource,redhatYaml:Boolean(vscode.extensions.getExtension('redhat.vscode-yaml')),blockCompletions,flowCompletions,blankCompletions,objectCompletions,requireBlockInsertion,traversalInsertion,hiveOperators,hiveValues,hiveOperatorInsertion,typeValues,typeValueInsertion,missingObject,missingRequire,missingItemRequirement,missingFieldRequirement,missingFields,objectKeyCompletions,objectNameCompletions,requireFieldCompletions,objectInsertion,objectKeyInsertion,objectNameInsertion,requireFieldInsertion,naturalTyping,prefixInsertion,canonicalReceipts,insertion,hoverCount:hover?.length||0,hoverText:hoverText(hover),policyStudio,validDiagnostics,invalidDiagnostics,schemaResolutionWarnings,schemaAssociations:schemas,graphicalLifecycle},null,2));
  if (process.env.SCAP_NG_KEEP_HOST === '1') await new Promise(() => {}); else await vscode.commands.executeCommand('workbench.action.closeWindow');
  }catch(error){fs.writeFileSync(${JSON.stringify(output)},JSON.stringify({error:String(error),stack:error.stack},null,2));}},${hostDelay});`;
 // A fresh host does not necessarily auto-activate an installed VSIX before
@@ -444,6 +453,7 @@ assertSet(receipt.multipleEvaluateCompletions, expectedMultipleEvaluateTests, 'n
 if (!receipt.defaultOpen?.nativeTextEditor || receipt.defaultOpen?.languageId !== 'yaml') failures.push('recognized Assessment did not open in the native YAML editor by default');
 if (!receipt.yamlStatus?.visible || !['healthy','partial'].includes(receipt.yamlStatus?.state) || (receipt.yamlStatus?.state === 'partial' && !receipt.schemaResolutionWarnings?.length) || !receipt.yamlStatus?.associationPresent || receipt.yamlStatus?.schemaVersion !== '0.4.1' || !receipt.yamlStatus?.packPath) failures.push('SCAP-NG status did not report a verified pinned Assessment');
 if (receipt.unrelatedStatus !== undefined) failures.push('SCAP-NG status remained visible for ordinary YAML');
+if (process.env.SCAP_NG_OPEN_POLICY_STUDIO === '1' && (!receipt.policyStudio?.opened || !receipt.policyStudio?.registered)) failures.push('0.5.0 Policy Studio command did not execute in the real VS Code host');
 const testMissingAfter = (...present) => expectedTestProperties.filter(value => !present.includes(value));
 const requirementMissingAfter = (...present) => expectedRequirementProperties.filter(value => !present.includes(value));
 assertSet(receipt.blankCompletions?.object, testMissingAfter('test_title','capability','require','reported_elements'), 'blank object mapping');
