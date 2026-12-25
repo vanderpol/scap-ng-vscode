@@ -6,8 +6,8 @@
 
 1. Use the branch's built VSIX and record its SHA-256.
 2. Open a clean VS Code profile with the VSIX installed and no network dependency.
-3. Open the repository containing `docs/research/policy-0.5.0-demo/policy-repository.json`.
-4. Keep the source YAML view available to show that no 0.4.1 file is rewritten.
+3. Run `npm run demo:materialize -- /tmp` or use **Create file-backed demo**, then open `/tmp/DISA-STIG-Repository` as a VS Code workspace.
+4. Keep the native YAML view and Explorer available; all edits target the research workspace and no 0.4.1 file is rewritten.
 
 ## Walkthrough
 
@@ -20,13 +20,14 @@
 5. Expand the Ubuntu password candidate. Show that maximum and minimum lifetime are
    separate Rules with explicit parameters; they are not silently merged into one
    Boolean requirement.
-6. Change the proposed text for a Policy Element and select **Preview affected
-   publications**. Explain the affected/unchanged fan-out and that the preview is
-   in-memory only.
-7. Open the source JSON and show provenance, review status, parameters, and explicit
-   publication IDs.
-8. State the publication boundary: a future compiler would emit independent signed
-   Benchmarks; existing scanners would consume those outputs unchanged.
+6. Change the proposed text for a Policy Element, select **Preview affected
+   publications**, then **Save shared requirement to YAML**. Explain the
+   affected/unchanged fan-out and the explicit DC exception.
+7. Open the selected Policy Element YAML and a platform Assessment YAML in the native
+   editor. Edit the Assessment parameter, refresh, and show its publication boundary.
+8. Select **Generate publications + diff**. Show the generated standalone Benchmark,
+   human-readable manual and native VS Code before/after diff. These outputs remain
+   research-only; a future compiler would still need independent qualification/signing.
 9. Show the 0.4.1 source editor separately and run the installed-host qualification
    receipt. This demonstrates packaging/editor operation, not scanner equivalence.
 

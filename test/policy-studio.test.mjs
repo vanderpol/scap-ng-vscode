@@ -29,3 +29,12 @@ test('policy preview identifies only publications reached by the changed Policy 
   assert.deepEqual(preview.unchangedPublications.map(item => item.id), ['pub-2']);
   assert.deepEqual(preview.affectedAssessments.map(item => item.id), ['a-1']);
 });
+
+test('explicit publication exceptions are excluded from shared propagation', () => {
+  const value = repository();
+  value.publications.push({ id: 'pub-exception', title: 'Exception publication', platform: 'Windows', version: '1', ruleIds: ['r-1'], exception: 'maintained independently', propagation: 'excluded', exceptionBaselineText: 'Original' });
+  const preview = previewPolicyChange(value, 'pe-1', 'Changed');
+  assert.deepEqual(preview.affectedPublications.map(item => item.id), ['pub-1']);
+  assert.deepEqual(preview.excludedPublications.map(item => item.id), ['pub-exception']);
+  assert.deepEqual(preview.unchangedPublications.map(item => item.id), ['pub-2', 'pub-exception']);
+});

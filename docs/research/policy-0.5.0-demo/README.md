@@ -4,56 +4,62 @@ This directory contains a small, research-only normalized authoring fixture for
 an early DISA demonstration. It is intentionally **not** a SCAP-NG 0.4.1
 Benchmark, Assessment, production content release, or compliance result.
 
-Open the VS Code command **SCAP-NG: Open 0.5.0 Policy Studio (research)** to
-view it. The panel demonstrates:
+Open **SCAP-NG: Open 0.5.0 Policy Studio (research)**. The panel can now create
+or open a file-backed `DISA-STIG-Repository` workspace. The workspace contains
+human-readable YAML source files:
 
-- a Policy Element linked to multiple source Rules;
-- platform-specific Assessment implementations;
-- parameterized candidates that are not silently merged;
-- an explicit publication exception; and
-- a proposed shared-text change preview showing affected versus unchanged
-  standalone Benchmark publications.
+```text
+Policies/Common/                 normalized candidate Policy Elements
+Rules/Common/                    shared Rule relationships
+Assessments/<platform>/          platform-specific implementations
+Benchmarks/                      standalone publication definitions
+Publications/Generated/          generated research-only YAML and manuals
+```
 
-The preview is in memory only. It does not rewrite YAML, invoke Compass, alter
-the active 0.4.1 pack, resolve Policy at runtime, or sign/publish content.
-The repository may be replaced with another JSON document using the panel's
-**Open normalized repository** action. It must use the deliberately small
-`scap-ng.policy-authoring/0.5.0-research` exchange format and include complete
-provenance and reference integrity.
+The demonstration supports:
+
+- Policy Element → Rule → Assessment → Benchmark navigation;
+- direct native YAML editing and selected graphical shared-text editing;
+- YAML reload validation, VS Code undo, and reset to the fixture;
+- impact preview for shared changes, including explicit propagation exceptions;
+- platform-specific Assessment edits with publication fan-out boundaries;
+- standalone research Benchmark YAML, Markdown manuals, and native VS Code diff;
+- source identifiers, review status and provenance retained in generated output.
+
+The fixture uses DISA-derived identifiers and source references from the pinned
+research corpus. Candidate relationships remain review-labelled and are not
+DISA-approved. No generated file is signed, accepted by Compass, or qualified
+as SCAP-NG 0.4.1 content. Publication generation is an authoring/presentation
+experiment only; it does not invoke a scanner or fabricate compliance results.
+
+## Reproduce and reset
+
+From the extension repository:
+
+```sh
+npm run demo:materialize -- /tmp
+# Open /tmp/DISA-STIG-Repository in VS Code
+npm run demo:reset -- /tmp/DISA-STIG-Repository
+```
+
+The reset command refuses targets not named `DISA-STIG-Repository`. The panel
+also offers the same guarded reset after confirmation.
 
 ## Provenance
 
-- Research branch: `scap-ng-tools@codex/policy-050-independent-metrics-20261225`
-- Independent-metrics commit: `365bf931bf48cc562ddff20d84e2897b36c236cf`
-- Research receipt baseline: `9d212d6ad524e77088de6542ef1aae63932e04b2`
 - Source corpus pin: `543f06048a7a6b418649f45d8d3e9b6dc1d551b1`
-- The relationships shown are candidate or parameterized matches and require
-  human/DISA adjudication. They must not be presented as approved equivalence.
+- Research metrics and independent adjudication: Tools `365bf931bf48cc562ddff20d84e2897b36c236cf`
+- Canonical production schema remains SCAP-NG 0.4.1 at `2d983fcbd7b2367d567ca8ccc689a378d08905e4`
+- The optional authoring exchange is research-only and does not alter that schema.
 
-## Proposed 0.5.0 boundary
+## Qualification boundary
 
-The eventual normalized layer should be optional and authoring/publication
-oriented. A compiler should materialize independent, self-contained Benchmark
-views so existing Compass, SCC, signing, tailoring, and downstream consumers
-continue to operate without a Policy resolver or network access.
+Automated tests qualify file-backed round trips, validation, source edits,
+publication fan-out, explicit exceptions and path safety. The installed-host
+probe qualifies command registration and ordinary extension activation, but a
+new screenshot of this file-backed workflow remains a separate visual receipt.
+Schema validity, publication generation and scanner/runtime qualification are
+separate gates.
 
-## Visual qualification receipt — 2026-12-25
-
-The research command was opened from an isolated, installed VSIX in a real VS Code
-Extension Development Host. The active window title was
-`SCAP-NG Policy Studio (0.5.0 research)`. Screenshot:
-
-- `policy-studio-host-20261225.png`
-
-Installed VSIX SHA-256:
-
-```text
-884911e7dfa0201a07bef345fb56b1872834e8a29aab06a862e82ee2737b56b7
-```
-
-The host probe recorded the command as registered and executed. The screenshot
-qualifies presentation only; it does not qualify normalization semantics or
-scanner equivalence.
-
-
-Independent adjudication receipt: `reports/INDEPENDENT-ADJUDICATION-20261225.md` in Tools, containing all 470 provisional source-backed opinions, family sensitivity scenarios, and simulated release comparisons.
+See `FIVE-MINUTE-DEMO.md` and `FIFTEEN-MINUTE-WALKTHROUGH.md` for meeting
+scripts.

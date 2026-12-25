@@ -193,7 +193,9 @@
       "ruleIds": [
         "rule-windows-audit-process-creation"
       ],
-      "exception": "Domain-controller policy review remains an explicit publication exception."
+      "exception": "Domain-controller policy review remains an explicit publication exception.",
+      "propagation": "excluded",
+      "exceptionBaselineText": "The system must be configured to audit Detailed Tracking - Process Creation successes."
     },
     {
       "id": "windows-2012-member",
