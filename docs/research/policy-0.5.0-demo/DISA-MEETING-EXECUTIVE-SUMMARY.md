@@ -67,3 +67,31 @@ be judged by candidate count or estimated savings alone.
 - What identifier and change-control model should survive publication and benchmark
   updates?
 - Which pilot family and adjudicators should establish the gold set?
+
+## Independent metric qualification (2026-12-25)
+
+A separate Tools research branch independently counted the pinned source XML
+rather than trusting the matcher summary: **65 archives and 9,257 Rules**, with
+all 65 archive hashes matching the source manifest. It independently aggregated
+the retained v3 occurrences and found these candidate record populations:
+
+| Interpretation | Candidate maintained records | Potential reduction |
+| --- | ---: | ---: |
+| No normalization | 9,257 | 0 |
+| Exact shared Assessment identity | 8,360 | 897 / 9.69% |
+| Exact normalized-text seed plus held Rules | 8,075 | 1,182 / 12.77% |
+| Structural Assessment candidate graph | 4,967 | 4,290 / 46.34% |
+| Previously reported combined graph | 4,050 | 5,207 / 56.25% |
+
+Only the first row is an existing maintenance baseline. The other rows are
+research candidates, not approved semantic requirements. The reported 78.55%,
+85.46%, and 84.04% percentages have reconciled arithmetic, but their original
+edge list and scope-selection ledger were not retained well enough to reproduce
+the graph independently. They must be presented as historical candidate
+statistics, not validated reuse rates.
+
+The current defensible DISA answer is therefore **9,257 source Rule records and
+65 independent publications, with the eventual unique maintained requirement
+count unresolved pending adjudication**. See the Tools report
+`INDEPENDENT-METRICS-VALIDATION-20261225.md` for methodology, false-match
+examples, and explicit holds.

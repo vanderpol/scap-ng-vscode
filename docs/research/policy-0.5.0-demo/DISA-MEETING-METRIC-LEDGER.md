@@ -39,3 +39,36 @@ Freeze reviewer labels and the matcher version before calculating results.
 
 No automatic merge or publication should be enabled until the false-merge threshold,
 reviewer agreement, and publication reproducibility criteria are approved.
+
+## Independent qualification update — 2026-12-25
+
+The independent Tools receipt (`independent-metrics-20261225.json`) verified:
+
+- 65 individual source archives;
+- 9,257 XCCDF Rules;
+- 65/65 source SHA-256 matches against the pinned manifest; and
+- 761 strict Assessment identities shared by multiple source Rules.
+
+It also corrected the interpretation of the candidate savings layers. The v3
+`7,793 shared Rules` count starts from 10,945 Policy Elements, not 9,257 source
+Rules. Retaining the 282 source-only Rules gives 8,075 text-seed candidate
+records, not 7,793 maintained requirements.
+
+### Presentation rule
+
+Do not present 4,050, 78.55%, 85.46%, or 84.04% as the number or percentage of
+approved reusable requirements. Their arithmetic is internally consistent, but
+the original combined-edge graph and scope-selection ledger were not retained
+for independent regeneration. Use the following sensitivity table instead:
+
+| Scenario | Records | Candidate reduction | Qualification |
+| --- | ---: | ---: | --- |
+| Current source maintenance | 9,257 | 0 | Defensible baseline |
+| Exact Assessment identity | 8,360 | 897 / 9.69% | Candidate only |
+| Exact normalized text + held Rules | 8,075 | 1,182 / 12.77% | Candidate only |
+| Structural Assessment graph | 4,967 | 4,290 / 46.34% | High-risk candidate |
+| Historical combined graph | 4,050 | 5,207 / 56.25% | Not independently regenerated |
+
+All scenarios preserve 65 standalone publication views. Actual labor savings,
+quarterly change reduction, precision, recall, false-merge rate, and reviewer
+agreement remain unmeasured.

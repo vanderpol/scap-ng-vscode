@@ -35,3 +35,21 @@ The eventual normalized layer should be optional and authoring/publication
 oriented. A compiler should materialize independent, self-contained Benchmark
 views so existing Compass, SCC, signing, tailoring, and downstream consumers
 continue to operate without a Policy resolver or network access.
+
+## Visual qualification receipt — 2026-12-25
+
+The research command was opened from an isolated, installed VSIX in a real VS Code
+Extension Development Host. The active window title was
+`SCAP-NG Policy Studio (0.5.0 research)`. Screenshot:
+
+- `policy-studio-host-20261225.png`
+
+Installed VSIX SHA-256:
+
+```text
+884911e7dfa0201a07bef345fb56b1872834e8a29aab06a862e82ee2737b56b7
+```
+
+The host probe recorded the command as registered and executed. The screenshot
+qualifies presentation only; it does not qualify normalization semantics or
+scanner equivalence.
