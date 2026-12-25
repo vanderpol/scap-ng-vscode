@@ -7,13 +7,15 @@
     "sourceDescription": "Small editor demonstration extracted from the 65-STIG research crosswalk. Candidate relationships remain review-labelled and are not DISA-approved."
   },
   "metrics": {
-    "policyElementCount": 2,
-    "ruleCount": 3,
-    "assessmentCount": 3,
-    "publicationCount": 5,
+    "policyElementCount": 8,
+    "ruleCount": 8,
+    "assessmentCount": 8,
+    "publicationCount": 9,
     "sourceRuleCount": 9257,
     "candidateReusePercent": 78.55,
-    "exactAssessmentReuse": 761
+    "exactAssessmentReuse": 761,
+    "selectedExampleCount": 5,
+    "independentCandidateRows": 470
   },
   "policyElements": [
     {
@@ -24,26 +26,43 @@
       "rationale": "Structural Assessment candidate across Windows publication families; final policy equivalence requires human adjudication.",
       "sourceRefs": [
         {
-          "benchmark": "U_MS_Windows_10_V3R7_STIG_SCAP_1-4_Benchmark-enhancedV18-signed.zip",
-          "ruleId": "SV-220754r1051026",
-          "title": "The system must be configured to audit Detailed Tracking - Process Creation successes."
-        },
-        {
           "benchmark": "U_MS_Windows_11_V2R11_STIG_SCAP_1-4_Benchmark-enhancedV19-signed.zip",
           "ruleId": "SV-253312r1051048",
           "title": "The system must be configured to audit Detailed Tracking - Process Creation successes."
         },
         {
-          "benchmark": "U_MS_Windows_2012_and_2012_R2_DC_V3R6_STIG_SCAP_1-4_Benchmark-enhancedV14-signed.zip",
-          "ruleId": "SV-226092r794343",
-          "title": "The system must be configured to audit Detailed Tracking - Process Creation successes."
-        },
-        {
-          "benchmark": "U_MS_Windows_2012_and_2012_R2_MS_V3R6_STIG_SCAP_1-4_Benchmark-enhancedV14-signed.zip",
-          "ruleId": "SV-225281r569185",
+          "benchmark": "U_MS_Windows_10_V3R7_STIG_SCAP_1-4_Benchmark-enhancedV18-signed.zip",
+          "ruleId": "SV-220754r1051026",
           "title": "The system must be configured to audit Detailed Tracking - Process Creation successes."
         }
-      ]
+      ],
+      "researchCase": {
+        "id": "review-a3d6f8d7b0db9c7c8a07e11f",
+        "category": "windows",
+        "decision": "equivalent_requirement_with_different_implementation",
+        "confidence": "high",
+        "justification": "Requirement and discussion match, but the source procedure/implementation differs.",
+        "evidence": {
+          "description_similarity": 1.0,
+          "fix_similarity": 1.0,
+          "title_equal": true,
+          "oval_core_equal": true,
+          "manual_procedure_equal": false,
+          "mode_equal": true
+        },
+        "sourceEvidence": {
+          "left": {
+            "benchmark": "U_MS_Windows_11_V2R11_STIG_SCAP_1-4_Benchmark-enhancedV19-signed.zip",
+            "ruleId": "SV-253312r1051048",
+            "title": "The system must be configured to audit Detailed Tracking - Process Creation successes."
+          },
+          "right": {
+            "benchmark": "U_MS_Windows_10_V3R7_STIG_SCAP_1-4_Benchmark-enhancedV18-signed.zip",
+            "ruleId": "SV-220754r1051026",
+            "title": "The system must be configured to audit Detailed Tracking - Process Creation successes."
+          }
+        }
+      }
     },
     {
       "id": "pe-password-lifetime",
@@ -61,6 +80,263 @@
           "benchmark": "U_CAN_Ubuntu_18-04_LTS_V2R12_STIG_SCAP_1-4_Benchmark-enhancedV17-signed.zip",
           "ruleId": "SV-219178r982188",
           "title": "The Ubuntu operating system must enforce a 24 hours/1 day minimum password lifetime."
+        }
+      ]
+    },
+    {
+      "id": "pe-windows-winrm-basic",
+      "title": "WinRM client must not use Basic authentication",
+      "proposedText": "The Windows Remote Management (WinRM) client must not use Basic authentication.",
+      "reviewStatus": "candidate_identical_requirement_and_implementation",
+      "rationale": "High-confidence seed; both source procedures and normalized OVAL/OCIL evidence match.",
+      "researchCase": {
+        "id": "review-be351dde97078349b3a104e0",
+        "category": "windows",
+        "decision": "identical_requirement_and_implementation",
+        "confidence": "high",
+        "justification": "XCCDF title and discussion match; mode and normalized OVAL/OCIL evidence are identical.",
+        "evidence": {
+          "description_similarity": 1.0,
+          "fix_similarity": 1.0,
+          "title_equal": true,
+          "oval_core_equal": true,
+          "manual_procedure_equal": true,
+          "mode_equal": true
+        },
+        "sourceEvidence": {
+          "left": {
+            "benchmark": "U_MS_Windows_11_V2R11_STIG_SCAP_1-4_Benchmark-enhancedV19-signed.zip",
+            "ruleId": "SV-253416",
+            "title": "The Windows Remote Management (WinRM) client must not use Basic authentication."
+          },
+          "right": {
+            "benchmark": "U_MS_Windows_10_V3R7_STIG_SCAP_1-4_Benchmark-enhancedV18-signed.zip",
+            "ruleId": "SV-220862",
+            "title": "The Windows Remote Management (WinRM) client must not use Basic authentication."
+          }
+        }
+      },
+      "sourceRefs": [
+        {
+          "benchmark": "U_MS_Windows_11_V2R11_STIG_SCAP_1-4_Benchmark-enhancedV19-signed.zip",
+          "ruleId": "SV-253416",
+          "title": "The Windows Remote Management (WinRM) client must not use Basic authentication."
+        },
+        {
+          "benchmark": "U_MS_Windows_10_V3R7_STIG_SCAP_1-4_Benchmark-enhancedV18-signed.zip",
+          "ruleId": "SV-220862",
+          "title": "The Windows Remote Management (WinRM) client must not use Basic authentication."
+        }
+      ]
+    },
+    {
+      "id": "pe-linux-blank-passwords",
+      "title": "No accounts with blank or null passwords",
+      "proposedText": "The operating system must not have accounts configured with blank or null passwords.",
+      "reviewStatus": "candidate_with_platform_parameters",
+      "rationale": "Platform-neutralized titles and implementation text support the same requirement, but source parameters and platform wording differ.",
+      "researchCase": {
+        "id": "review-f5163c6a72d9f296e4af93da",
+        "category": "linux",
+        "decision": "equivalent_requirement_with_different_parameters",
+        "confidence": "medium",
+        "justification": "Platform-neutralized titles and implementation text support the same requirement, but source parameters and platform wording differ.",
+        "evidence": {
+          "description_similarity": 0.9983,
+          "fix_similarity": 0.9524,
+          "title_equal": false,
+          "oval_core_equal": false,
+          "manual_procedure_equal": false,
+          "mode_equal": true,
+          "parameter_signal": true
+        },
+        "sourceEvidence": {
+          "left": {
+            "benchmark": "U_RHEL_9_V2R10_STIG_SCAP_1-4_Benchmark-enhancedV14-signed.zip",
+            "ruleId": "SV-258120",
+            "title": "RHEL 9 must not have accounts configured with blank or null passwords."
+          },
+          "right": {
+            "benchmark": "U_CAN_Ubuntu_18-04_LTS_V2R12_STIG_SCAP_1-4_Benchmark-enhancedV17-signed.zip",
+            "ruleId": "SV-251506",
+            "title": "The Ubuntu operating system must not have accounts configured with blank or null passwords."
+          }
+        }
+      },
+      "sourceRefs": [
+        {
+          "benchmark": "U_RHEL_9_V2R10_STIG_SCAP_1-4_Benchmark-enhancedV14-signed.zip",
+          "ruleId": "SV-258120",
+          "title": "RHEL 9 must not have accounts configured with blank or null passwords."
+        },
+        {
+          "benchmark": "U_CAN_Ubuntu_18-04_LTS_V2R12_STIG_SCAP_1-4_Benchmark-enhancedV17-signed.zip",
+          "ruleId": "SV-251506",
+          "title": "The Ubuntu operating system must not have accounts configured with blank or null passwords."
+        }
+      ]
+    },
+    {
+      "id": "pe-rhel-privilege-escalation",
+      "title": "RHEL 9 privilege-escalation reauthentication",
+      "proposedText": "RHEL 9 must require password reauthentication for privilege escalation.",
+      "reviewStatus": "related_keep_separate",
+      "rationale": "The controls concern privilege-escalation reauthentication, but source evidence is not strong enough to consolidate the platform implementations.",
+      "researchCase": {
+        "id": "review-5e31b1a2c5294744aa75c903",
+        "category": "linux",
+        "decision": "related_but_independently_maintained",
+        "confidence": "medium",
+        "justification": "The controls concern privilege-escalation reauthentication, but source evidence is not strong enough to consolidate the platform implementations.",
+        "evidence": {
+          "description_similarity": 0.9333,
+          "fix_similarity": 1.0,
+          "title_equal": false,
+          "oval_core_equal": true,
+          "manual_procedure_equal": false,
+          "mode_equal": true
+        },
+        "sourceEvidence": {
+          "left": {
+            "benchmark": "U_RHEL_9_V2R10_STIG_SCAP_1-4_Benchmark-enhancedV14-signed.zip",
+            "ruleId": "SV-258118",
+            "title": "RHEL 9 must not be configured to bypass password requirements for privilege escalation."
+          },
+          "right": {
+            "benchmark": "U_Oracle_Linux_9_V1R5_STIG_SCAP_1-4_Benchmark-enhancedV6-signed.zip",
+            "ruleId": "SV-271726",
+            "title": "OL 9 must not be configured to bypass password requirements for privilege escalation."
+          }
+        }
+      },
+      "sourceRefs": [
+        {
+          "benchmark": "U_RHEL_9_V2R10_STIG_SCAP_1-4_Benchmark-enhancedV14-signed.zip",
+          "ruleId": "SV-258118",
+          "title": "RHEL 9 must not be configured to bypass password requirements for privilege escalation."
+        }
+      ]
+    },
+    {
+      "id": "pe-oracle-privilege-escalation",
+      "title": "Oracle Linux 9 privilege-escalation reauthentication",
+      "proposedText": "Oracle Linux 9 must require password reauthentication for privilege escalation.",
+      "reviewStatus": "related_keep_separate",
+      "rationale": "The controls concern privilege-escalation reauthentication, but source evidence is not strong enough to consolidate the platform implementations.",
+      "researchCase": {
+        "id": "review-5e31b1a2c5294744aa75c903",
+        "category": "linux",
+        "decision": "related_but_independently_maintained",
+        "confidence": "medium",
+        "justification": "The controls concern privilege-escalation reauthentication, but source evidence is not strong enough to consolidate the platform implementations.",
+        "evidence": {
+          "description_similarity": 0.9333,
+          "fix_similarity": 1.0,
+          "title_equal": false,
+          "oval_core_equal": true,
+          "manual_procedure_equal": false,
+          "mode_equal": true
+        },
+        "sourceEvidence": {
+          "left": {
+            "benchmark": "U_RHEL_9_V2R10_STIG_SCAP_1-4_Benchmark-enhancedV14-signed.zip",
+            "ruleId": "SV-258118",
+            "title": "RHEL 9 must not be configured to bypass password requirements for privilege escalation."
+          },
+          "right": {
+            "benchmark": "U_Oracle_Linux_9_V1R5_STIG_SCAP_1-4_Benchmark-enhancedV6-signed.zip",
+            "ruleId": "SV-271726",
+            "title": "OL 9 must not be configured to bypass password requirements for privilege escalation."
+          }
+        }
+      },
+      "sourceRefs": [
+        {
+          "benchmark": "U_Oracle_Linux_9_V1R5_STIG_SCAP_1-4_Benchmark-enhancedV6-signed.zip",
+          "ruleId": "SV-271726",
+          "title": "OL 9 must not be configured to bypass password requirements for privilege escalation."
+        }
+      ]
+    },
+    {
+      "id": "pe-rhel7-concurrent-sessions",
+      "title": "The Red Hat Enterprise Linux operating system must limit the number of concurrent sessions to 10 for all accounts and/or account types.",
+      "proposedText": "The Red Hat Enterprise Linux operating system must limit the number of concurrent sessions to 10 for all accounts and/or account types.",
+      "reviewStatus": "rejected_separate_requirement",
+      "rationale": "Independent comparison found materially different requirement text and implementation evidence; this proposed consolidation must be rejected.",
+      "researchCase": {
+        "id": "review-6648ae5266a23e13b266d6e9",
+        "category": "linux",
+        "decision": "incorrect_match",
+        "confidence": "medium",
+        "justification": "Independent comparison found materially different requirement text and implementation evidence; this proposed consolidation must be rejected.",
+        "evidence": {
+          "description_similarity": 0.9445,
+          "fix_similarity": 0.7495,
+          "title_equal": false,
+          "oval_core_equal": true,
+          "manual_procedure_equal": false,
+          "mode_equal": true
+        },
+        "sourceEvidence": {
+          "left": {
+            "benchmark": "U_RHEL_7_V3R15_STIG_SCAP_1-4_Benchmark-enhancedV20-signed.zip",
+            "ruleId": "SV-204576",
+            "title": "The Red Hat Enterprise Linux operating system must limit the number of concurrent sessions to 10 for all accounts and/or account types."
+          },
+          "right": {
+            "benchmark": "U_CAN_Ubuntu_24-04_LTS_V1R6_STIG_SCAP_1-4_Benchmark-enhancedV8-signed.zip",
+            "ruleId": "SV-270677",
+            "title": "Ubuntu 24.04 LTS must limit the number of concurrent sessions to 10 for all accounts and/or account types."
+          }
+        }
+      },
+      "sourceRefs": [
+        {
+          "benchmark": "U_RHEL_7_V3R15_STIG_SCAP_1-4_Benchmark-enhancedV20-signed.zip",
+          "ruleId": "SV-204576",
+          "title": "The Red Hat Enterprise Linux operating system must limit the number of concurrent sessions to 10 for all accounts and/or account types."
+        }
+      ]
+    },
+    {
+      "id": "pe-ubuntu24-concurrent-sessions",
+      "title": "Ubuntu 24.04 LTS must limit the number of concurrent sessions to 10 for all accounts and/or account types.",
+      "proposedText": "Ubuntu 24.04 LTS must limit the number of concurrent sessions to 10 for all accounts and/or account types.",
+      "reviewStatus": "rejected_separate_requirement",
+      "rationale": "Independent comparison found materially different requirement text and implementation evidence; this proposed consolidation must be rejected.",
+      "researchCase": {
+        "id": "review-6648ae5266a23e13b266d6e9",
+        "category": "linux",
+        "decision": "incorrect_match",
+        "confidence": "medium",
+        "justification": "Independent comparison found materially different requirement text and implementation evidence; this proposed consolidation must be rejected.",
+        "evidence": {
+          "description_similarity": 0.9445,
+          "fix_similarity": 0.7495,
+          "title_equal": false,
+          "oval_core_equal": true,
+          "manual_procedure_equal": false,
+          "mode_equal": true
+        },
+        "sourceEvidence": {
+          "left": {
+            "benchmark": "U_RHEL_7_V3R15_STIG_SCAP_1-4_Benchmark-enhancedV20-signed.zip",
+            "ruleId": "SV-204576",
+            "title": "The Red Hat Enterprise Linux operating system must limit the number of concurrent sessions to 10 for all accounts and/or account types."
+          },
+          "right": {
+            "benchmark": "U_CAN_Ubuntu_24-04_LTS_V1R6_STIG_SCAP_1-4_Benchmark-enhancedV8-signed.zip",
+            "ruleId": "SV-270677",
+            "title": "Ubuntu 24.04 LTS must limit the number of concurrent sessions to 10 for all accounts and/or account types."
+          }
+        }
+      },
+      "sourceRefs": [
+        {
+          "benchmark": "U_CAN_Ubuntu_24-04_LTS_V1R6_STIG_SCAP_1-4_Benchmark-enhancedV8-signed.zip",
+          "ruleId": "SV-270677",
+          "title": "Ubuntu 24.04 LTS must limit the number of concurrent sessions to 10 for all accounts and/or account types."
         }
       ]
     }
@@ -128,6 +404,83 @@
           "1"
         ]
       }
+    },
+    {
+      "id": "rule-rhel-ubuntu-blank-passwords",
+      "title": "No accounts with blank or null passwords",
+      "policyElementId": "pe-linux-blank-passwords",
+      "sourceRuleIds": [
+        "SV-258120",
+        "SV-251506"
+      ],
+      "reviewStatus": "candidate_with_platform_parameters",
+      "assessmentIds": [
+        "assessment-rhel-ubuntu-blank-passwords"
+      ],
+      "publicationIds": [
+        "rhel-9",
+        "ubuntu-18"
+      ]
+    },
+    {
+      "id": "rule-rhel-privilege-escalation",
+      "title": "RHEL 9 privilege-escalation reauthentication",
+      "policyElementId": "pe-rhel-privilege-escalation",
+      "sourceRuleIds": [
+        "SV-258118"
+      ],
+      "reviewStatus": "related_keep_separate",
+      "assessmentIds": [
+        "assessment-rhel-privilege-escalation"
+      ],
+      "publicationIds": [
+        "rhel-9"
+      ]
+    },
+    {
+      "id": "rule-oracle-privilege-escalation",
+      "title": "Oracle Linux 9 privilege-escalation reauthentication",
+      "policyElementId": "pe-oracle-privilege-escalation",
+      "sourceRuleIds": [
+        "SV-271726"
+      ],
+      "reviewStatus": "related_keep_separate",
+      "assessmentIds": [
+        "assessment-oracle-privilege-escalation"
+      ],
+      "publicationIds": [
+        "oracle-linux-9"
+      ]
+    },
+    {
+      "id": "rule-rhel7-concurrent-sessions",
+      "title": "The Red Hat Enterprise Linux operating system must limit the number of concurrent sessions to 10 for all accounts and/or account types.",
+      "policyElementId": "pe-rhel7-concurrent-sessions",
+      "sourceRuleIds": [
+        "SV-204576"
+      ],
+      "reviewStatus": "rejected_separate_requirement",
+      "assessmentIds": [
+        "assessment-rhel7-concurrent-sessions"
+      ],
+      "publicationIds": [
+        "rhel-7"
+      ]
+    },
+    {
+      "id": "rule-ubuntu24-concurrent-sessions",
+      "title": "Ubuntu 24.04 LTS must limit the number of concurrent sessions to 10 for all accounts and/or account types.",
+      "policyElementId": "pe-ubuntu24-concurrent-sessions",
+      "sourceRuleIds": [
+        "SV-270677"
+      ],
+      "reviewStatus": "rejected_separate_requirement",
+      "assessmentIds": [
+        "assessment-ubuntu24-concurrent-sessions"
+      ],
+      "publicationIds": [
+        "ubuntu-24"
+      ]
     }
   ],
   "assessments": [
@@ -163,6 +516,66 @@
       "reviewStatus": "explicit_exception",
       "parameters": {
         "scope": "domain-controller-policy-review"
+      }
+    },
+    {
+      "id": "assessment-rhel-ubuntu-blank-passwords",
+      "title": "Blank-password account check",
+      "platform": "RHEL / Ubuntu",
+      "capability": "linux.shadow",
+      "sourceAssessmentId": "rhel-9-and-ubuntu-18-blank-passwords",
+      "reviewStatus": "candidate_with_platform_parameters",
+      "parameters": {
+        "rhel_rule": "RHEL-09-611155",
+        "ubuntu_rule": "UBTU-18-010522"
+      }
+    },
+    {
+      "id": "assessment-rhel-privilege-escalation",
+      "title": "RHEL sudo reauthentication",
+      "platform": "RHEL 9",
+      "capability": "linux.textfilecontent",
+      "sourceAssessmentId": "rhel-9-privilege-escalation",
+      "reviewStatus": "related_keep_separate",
+      "parameters": {
+        "path": "/etc/pam.d/sudo",
+        "platform": "RHEL 9"
+      }
+    },
+    {
+      "id": "assessment-oracle-privilege-escalation",
+      "title": "Oracle Linux sudo reauthentication",
+      "platform": "Oracle Linux 9",
+      "capability": "linux.textfilecontent",
+      "sourceAssessmentId": "oracle-linux-9-privilege-escalation",
+      "reviewStatus": "related_keep_separate",
+      "parameters": {
+        "path": "/etc/pam.d/sudo",
+        "platform": "Oracle Linux 9"
+      }
+    },
+    {
+      "id": "assessment-rhel7-concurrent-sessions",
+      "title": "The Red Hat Enterprise Linux operating system must limit the number of concurrent sessions to 10 for all accounts and/or account types.",
+      "platform": "RHEL 7",
+      "capability": "linux.textfilecontent",
+      "sourceAssessmentId": "assessment-rhel7-concurrent-sessions",
+      "reviewStatus": "rejected_separate_requirement",
+      "parameters": {
+        "path": "/etc/security/limits.conf",
+        "required_value": "* hard maxlogins 10"
+      }
+    },
+    {
+      "id": "assessment-ubuntu24-concurrent-sessions",
+      "title": "Ubuntu 24.04 LTS must limit the number of concurrent sessions to 10 for all accounts and/or account types.",
+      "platform": "Ubuntu 24.04",
+      "capability": "linux.textfilecontent",
+      "sourceAssessmentId": "assessment-ubuntu24-concurrent-sessions",
+      "reviewStatus": "rejected_separate_requirement",
+      "parameters": {
+        "path": "/etc/security/limits.conf",
+        "required_value": "* hard maxlogins 10"
       }
     }
   ],
@@ -213,7 +626,45 @@
       "version": "V2R12",
       "ruleIds": [
         "rule-ubuntu-password-lifetime-max",
-        "rule-ubuntu-password-lifetime-min"
+        "rule-ubuntu-password-lifetime-min",
+        "rule-rhel-ubuntu-blank-passwords"
+      ]
+    },
+    {
+      "id": "rhel-9",
+      "title": "RHEL 9 STIG",
+      "platform": "RHEL",
+      "version": "V2R10",
+      "ruleIds": [
+        "rule-rhel-ubuntu-blank-passwords",
+        "rule-rhel-privilege-escalation"
+      ]
+    },
+    {
+      "id": "oracle-linux-9",
+      "title": "Oracle Linux 9 STIG",
+      "platform": "Oracle Linux",
+      "version": "V1R5",
+      "ruleIds": [
+        "rule-oracle-privilege-escalation"
+      ]
+    },
+    {
+      "id": "rhel-7",
+      "title": "RHEL 7 STIG",
+      "platform": "RHEL",
+      "version": "V3R15",
+      "ruleIds": [
+        "rule-rhel7-concurrent-sessions"
+      ]
+    },
+    {
+      "id": "ubuntu-24",
+      "title": "Ubuntu 24.04 LTS STIG",
+      "platform": "Ubuntu",
+      "version": "V1R6",
+      "ruleIds": [
+        "rule-ubuntu24-concurrent-sessions"
       ]
     }
   ]

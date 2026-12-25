@@ -3,13 +3,13 @@
 This is an optional SCAP-NG 0.5.0 research authoring layer. It is not the
 0.4.1 schema, a scanner, signed content, or a compliance result.
 
-1. Run `npm run demo:materialize -- /tmp` (or use **Create file-backed demo**).
+1. Run `npm run demo:materialize -- /tmp` (or use **Create file-backed demo**). The selected source-backed cases are documented in `ADJUDICATED-EXAMPLES.md`.
 2. Open the generated `DISA-STIG-Repository` folder in VS Code and run
    **SCAP-NG: Open 0.5.0 Policy Studio (research)**.
 3. Show `Policies/Common/PE-pe-windows-audit-process-creation.yaml` and its
    DISA source Rule IDs/provenance. Show `Rules/Common` and the platform
    `Assessments/Windows-10-11-Server` files in the Explorer.
-4. Select **Audit process creation successes**, edit the requirement, click
+4. Select **Audit process creation successes** or the Windows WinRM example, edit the requirement, click
    **Preview affected publications**, then **Save shared requirement to YAML**.
    The Windows publications fan out; the Server 2012 DC publication is marked
    as an explicit propagation exception.

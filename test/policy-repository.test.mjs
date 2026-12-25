@@ -83,3 +83,17 @@ test('file-backed loader rejects manifest paths outside the selected workspace',
     await assert.rejects(() => loadFileBackedPolicyRepository(root, validatePolicyRepository), /escapes/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+test('DISA-derived demonstration includes all five adjudication dispositions with source evidence', async () => {
+  const fixture = JSON.parse(await readFile(new URL('../docs/research/policy-0.5.0-demo/policy-repository.json', import.meta.url), 'utf8'));
+  const loaded = validatePolicyRepository(fixture);
+  const cases = loaded.policyElements.map(item => item.researchCase).filter(Boolean);
+  assert.deepEqual(new Set(cases.map(item => item.category)), new Set(['windows', 'linux']));
+  assert.equal(cases.length, 7);
+  assert.ok(cases.some(item => item.decision === 'identical_requirement_and_implementation'));
+  assert.ok(cases.some(item => item.decision === 'equivalent_requirement_with_different_implementation'));
+  assert.ok(cases.some(item => item.decision === 'equivalent_requirement_with_different_parameters'));
+  assert.ok(cases.some(item => item.decision === 'related_but_independently_maintained'));
+  assert.ok(cases.some(item => item.decision === 'incorrect_match'));
+  for (const item of cases) assert.ok(item.sourceEvidence?.left && item.sourceEvidence?.right || item.sourceEvidence?.left || item.sourceEvidence?.right);
+});

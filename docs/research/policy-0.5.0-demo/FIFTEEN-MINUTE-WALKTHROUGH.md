@@ -8,6 +8,8 @@ and the explicit warning that this is not 0.4.1 runtime content.
 
 ## 2–6 minutes: normalized relationships
 
+Use `ADJUDICATED-EXAMPLES.md` to explain that the five visible dispositions are automated, source-backed opinions pending DISA review. Include the deliberately rejected RHEL 7/Ubuntu 24 case.
+
 Use Policy Studio to navigate Policy Element → shared Rule → platform
 Assessment → standalone Benchmark. Open the YAML files in VS Code and show that
 the editor is operating on files, not a hardcoded presentation table.
@@ -33,6 +35,8 @@ provenance. Use VS Code's native `vscode.diff` view between the prior and new
 publication.
 
 ## 14–15 minutes: honesty and reset
+
+Mention the RHEL 9→10 challenge: zero strict unchanged does not mean zero policy reuse; the demo separates wording, intent, implementation and version signals.
 
 Show the candidate/exception labels and explain that schema validity,
 publication generation, and runtime scanner qualification are separate gates.
